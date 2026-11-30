@@ -1006,7 +1006,7 @@ function mTasks(n,mode){
   const ks=(KAP[S.mk]||KAP[2]).s;let chosen,pool;
   if(mode==="kapitel"){chosen=shuffle([...new Set(ks)]).slice(0,Math.min(n,4));pool=ks;}
   else if(mode==="basis"){chosen=["plus","minus",pickA(["mal","geteilt"]),"text"];pool=BASIS;}
-  else{chosen=["plus","minus",pickA(["mal","geteilt"]),pickA(ks),pickA(ks)];pool=BASIS.concat(ks);}
+  else{const kz=shuffle([...new Set(ks)]);chosen=[pickA(["plus","minus"]),pickA(["mal","geteilt"])].concat(kz.slice(0,Math.min(4,Math.max(1,n-3))));pool=ks;}
   chosen=chosen.slice(0,n);const uniq=[...new Set(pool)];
   while(chosen.length<n){const w=uniq.map(k=>({k,w:1.4-acc(k)-chosen.filter(c=>c===k).length*.9+Math.random()*.6})).sort((a,b)=>b.w-a.w);chosen.push(w[0].k);}
   return shuffle(chosen).map(mTask);
