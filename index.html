@@ -231,6 +231,10 @@ select.inp{min-height:48px}
 .wall .r{display:flex;gap:4px}
 .wall .b{min-width:58px;padding:6px 4px;text-align:center;font-weight:800;font-size:1.25rem;background:var(--chip);border:3px solid var(--line)}
 .wall .b.ask{background:var(--gold);color:var(--gold-ink)}
+.mtab{margin:6px auto;border-collapse:collapse;font-weight:800;font-size:1.3rem}
+.mtab th,.mtab td{border:3px solid var(--line);min-width:64px;padding:6px 8px;text-align:center}
+.mtab th{background:var(--chip)}
+.mtab .ask{background:var(--gold);color:var(--gold-ink)}
 .speak{all:unset;cursor:pointer;font-weight:800;padding:4px 10px;border:3px solid currentColor;display:inline-flex;gap:6px;align-items:center;margin-top:6px}
 
 /* Gäste */
@@ -793,7 +797,7 @@ function deTasks(n){
 }
 
 /* ---------- Mathe: Aufgaben-Generatoren ---------- */
-const SKILLS={plus:"Plus im Kopf",minus:"Minus im Kopf",mal:"Mal rechnen",geteilt:"Geteilt rechnen",begriffe:"Fachbegriffe",ueberschlag:"Überschlagen",luecke:"Fehlende Zahl",mauer:"Zahlenmauer",probe:"Probe",schriftlich:"Schriftlich rechnen",text:"Textaufgaben",worte:"Aufgaben mit Worten",geschickt:"Geschickt rechnen",klammer:"Klammern und Punkt vor Strich",groessen:"Größen umrechnen",zeit:"Zeitspannen",schriftmal:"Schriftlich malnehmen",gtext:"Sachaufgaben mit Größen"};
+const SKILLS={plus:"Plus im Kopf",minus:"Minus im Kopf",mal:"Mal rechnen",geteilt:"Geteilt rechnen",begriffe:"Fachbegriffe",ueberschlag:"Überschlagen",luecke:"Fehlende Zahl",mauer:"Zahlenmauer",probe:"Probe",schriftlich:"Schriftlich rechnen",text:"Textaufgaben",worte:"Aufgaben mit Worten",geschickt:"Geschickt rechnen",klammer:"Klammern und Punkt vor Strich",groessen:"Größen umrechnen",zeit:"Zeitspannen",schriftmal:"Schriftlich malnehmen",gtext:"Sachaufgaben mit Größen",zerlegen:"Teilaufgaben",maltab:"Mal-Tabelle",malmauer:"Mal-Mauer",vorteil:"Vorteilhaft multiplizieren",ausmult:"Ausmultiplizieren",ausklammern:"Ausklammern",vorrang:"Vorrangregeln",faktor:"Faktoren verändern",sach5:"Sachaufgaben Mal/Geteilt"};
 function lvl(k){return (S.m[k]&&S.m[k].lvl)||1;}
 const NAMES=[["Lena","sie"],["Emir","er"],["Mia","sie"],["Jonas","er"],["Elif","sie"],["Noah","er"],["Jay","er"]];
 function steps(a,b,op){if(b<10)return "";const t=Math.floor(b/10)*10,o=b%10;if(!o)return "";return op==="+"?`${a} + ${t} = ${a+t}, dann + ${o} = ${a+b}`:`${a} − ${t} = ${a-t}, dann − ${o} = ${a-b}`;}
@@ -806,8 +810,12 @@ const GEN={
     if(Math.random()<.5&&L<3)[a,b]=[b,a];return {q:`${a} · ${b}`,big:true,a:a*b,expl:ex||`${a} · ${b} = ${a*b}`};},
   geteilt(L){let d,q;if(L===1){d=pickA([2,3,4,5,10]);q=R(2,10);}else if(L===2){d=R(3,9);q=R(3,10);}else{d=R(2,9);q=R(11,20);}
     const p=d*q;return {q:`${p} : ${d}`,big:true,a:q,expl:`Umkehraufgabe: ${q} · ${d} = ${p}`};},
-  begriffe(L){const ops=L===1?["+","−"]:["+","−","·",":"];const op=pickA(ops);let x,y,z;
-    if(op==="+"){x=R(12,150);y=R(5,99);z=x+y;}else if(op==="−"){x=R(40,199);y=R(5,x-10);z=x-y;}else if(op==="·"){x=R(3,9);y=R(3,9);z=x*y;}else{y=R(3,9);z=R(3,9);x=y*z;}
+  begriffe(L){const k5=S.mk>=5;
+    if(k5&&Math.random()<.4){const Q=[["Wie heißt die Zahl, durch die man teilt?","Divisor"],["Wie heißt die Zahl, die geteilt wird?","Dividend"],["Wie heißt eine Mal-Aufgabe wie 6 · 7?","Produkt"],["Wie heißt eine Geteilt-Aufgabe wie 81 : 9?","Quotient"],["Wie heißt das Ergebnis einer Mal-Aufgabe?","Wert des Produkts"],["Wie heißt das Ergebnis einer Geteilt-Aufgabe?","Wert des Quotienten"],["Wie heißt die Zahl vor dem Mal-Zeichen?","1. Faktor"]];
+      const [qq,r]=pickA(Q),all=["Divisor","Dividend","Produkt","Quotient","Wert des Produkts","Wert des Quotienten","1. Faktor","2. Faktor"],o=shuffle([r].concat(shuffle(all.filter(x=>x!==r)).slice(0,3)));
+      return {kind:"mc",q:`<p class="q">Micha kennt die Fachbegriffe noch nicht. Hilf ihm!</p><p class="q" style="text-align:center;font-weight:800">${qq}</p>`,raw:true,o,a:o.indexOf(r),expl:`Richtig ist: ${r}. Merke: Dividend : Divisor = Wert des Quotienten, 1. Faktor · 2. Faktor = Wert des Produkts.`};}
+    const ops=k5?["·",":"]:L===1?["+","−"]:["+","−","·",":"];const op=pickA(ops);let x,y,z;
+    if(op==="+"){x=R(12,150);y=R(5,99);z=x+y;}else if(op==="−"){x=R(40,199);y=R(5,x-10);z=x-y;}else if(op==="·"){x=R(3,9);y=R(3,k5&&L>1?15:9);z=x*y;}else{y=R(3,k5&&L>1?15:9);z=R(3,9);x=y*z;}
     const T={"+":["1. Summand","2. Summand","Wert der Summe"],"−":["Minuend","Subtrahend","Wert der Differenz"],"·":["1. Faktor","2. Faktor","Wert des Produkts"],":":["Dividend","Divisor","Wert des Quotienten"]}[op];
     const pos=R(0,2);const nums=[x,y,z].map((n,i)=>i===pos?`<span class="hl">${n}</span>`:n);const o=shuffle(T);
     return {kind:"mc",q:`<div class="q big">${nums[0]} ${op} ${nums[1]} = ${nums[2]}</div><p class="q" style="text-align:center">Wie heißt die markierte Zahl?</p>`,raw:true,o,a:o.indexOf(T[pos]),expl:`${x} ${op} ${y} = ${z}: ${T[0]} ${op} ${T[1]} = ${T[2]}`};},
@@ -828,7 +836,9 @@ const GEN={
     const top=W[W.length-1][0];const html=W.slice().reverse().map((r,ri)=>`<div class="r">${r.map(v=>ri===0?`<span class="b ask">?</span>`:(ri===W.length-1?`<span class="b">${v}</span>`:`<span class="b">&nbsp;</span>`)).join("")}</div>`).join("");
     const full=W.slice().reverse().map(r=>`<div class="r">${r.map(v=>`<span class="b">${v}</span>`).join("")}</div>`).join("");
     return {q:`<p class="q" style="text-align:center">Welche Zahl gehört oben auf die Mauer?</p><div class="wall">${html}</div><p class="small muted" style="text-align:center">Zwei Steine nebeneinander ergeben zusammen den Stein darüber.</p>`,raw:true,a:top,expl:`<div class="wall" style="margin-top:6px">${full}</div>`,explRaw:true};},
-  probe(L){const a=R(L===1?30:100,L===1?99:999),b=R(11,Math.min(99,a-5));const right=a-b;const wrong=Math.random()<.5;let shown=wrong?right+pickA([1,-1,10,-10]):right;if(shown<0)shown=right+10;const ok=!wrong;const o=["Stimmt","Stimmt nicht"];
+  probe(L){if(S.mk>=5&&Math.random()<.75){const d=R(3,9),q=L===1?R(3,10):R(11,L===2?19:36),p=d*q,wrong=Math.random()<.5;let shown=wrong?q+pickA([1,-1,2]):q;
+      return {kind:"mc",q:`<p class="q" style="text-align:center">Stimmt die Rechnung? Mach die Probe!</p><div class="q big">${p} : ${d} = ${shown}</div>`,raw:true,o:["Stimmt","Stimmt nicht"],a:wrong?1:0,expl:`Umkehraufgabe: ${shown} · ${d} = ${shown*d}. ${shown*d===p?"Das ist "+p+", also stimmt es.":"Das ist nicht "+p+". Richtig wäre "+q+"."}`};}
+    const a=R(L===1?30:100,L===1?99:999),b=R(11,Math.min(99,a-5));const right=a-b;const wrong=Math.random()<.5;let shown=wrong?right+pickA([1,-1,10,-10]):right;if(shown<0)shown=right+10;const ok=!wrong;const o=["Stimmt","Stimmt nicht"];
     return {kind:"mc",q:`<p class="q" style="text-align:center">Stimmt die Rechnung? Mach die Probe!</p><div class="q big">${a} − ${b} = ${shown}</div>`,raw:true,o,a:ok?0:1,expl:`Umkehraufgabe: ${shown} + ${b} = ${shown+b}. ${shown+b===a?"Das ist "+a+", also stimmt es.":"Das ist nicht "+a+". Richtig wäre "+right+"."}`};},
   schriftlich(L){let a,b,op;if(L===1){op="+";a=R(120,689);b=R(110,299);}else if(L===2){op=pickA(["+","−"]);a=R(300,999);b=R(105,a-50);if(op==="+"){a=R(1200,6999);b=R(345,2999);}}else{op=pickA(["+","−"]);a=R(2000,9999);b=R(1111,a-100);}
     const res=op==="+"?a+b:a-b;const w=String(Math.max(a,b,res)).length+1;const pad=n=>String(n).padStart(w," ").replace(/ /g,"&nbsp;");
@@ -905,6 +915,73 @@ const GEN={
     if(b<10){const parts=String(a).split("").map((c,i,arr)=>+c*Math.pow(10,arr.length-1-i)).filter(v=>v);ex=`Stelle für Stelle: ${parts.map(p=>fmt(p)+" · "+b).join(" + ")} = ${parts.map(p=>fmt(p*b)).join(" + ")} = ${fmt(res)}`;}
     else{const z=Math.floor(b/10)*10,e=b%10;ex=`Zerlegen: ${a} · ${z} = ${fmt(a*z)} und ${a} · ${e} = ${fmt(a*e)}, zusammen ${fmt(res)}`;}
     return {q:`<p class="q" style="text-align:center">Rechne schriftlich:</p><div class="q big">${a} · ${b}</div>`,raw:true,a:res,expl:ex};},
+  /* Kapitel 5 (Buch S. 124–129): Teilaufgaben, Mal-Tabelle, Mal-Mauern, Rechengesetze, Vorrangregeln */
+  zerlegen(L){let a,b,q,ans,ex;
+    if(Math.random()<.5){
+      if(L===1){a=R(12,49);b=R(2,5);}else if(L===2){a=R(51,99);b=R(3,9);}else{a=R(101,399);b=R(3,9);}
+      if(a%10===0)a++;const big=a>=100?Math.floor(a/100)*100:Math.floor(a/10)*10,rest=a-big;
+      q=`${a} · ${b}`;ans=a*b;ex=`${a} · ${b} = ${big} · ${b} + ${rest} · ${b} = ${fmt(big*b)} + ${rest*b} = ${fmt(ans)}`;}
+    else{let d,k;if(L===1){d=R(2,5);k=R(11,29);}else if(L===2){d=R(3,9);k=R(21,99);}else{d=R(11,19);k=R(11,29);}
+      if(k%10===0)k++;const p=d*k,p1=d*(k-k%10),p2=p-p1;
+      q=`${p} : ${d}`;ans=k;ex=`${p} : ${d} = ${p1} : ${d} + ${p2} : ${d} = ${p1/d} + ${p2/d} = ${k}. Probe: ${k} · ${d} = ${p}`;}
+    return {q:`<p class="small muted">Zerlege in Teilaufgaben und rechne:</p><div class="q big">${q}</div>`,raw:true,a:ans,expl:ex};},
+  maltab(L){let a,b;if(L===1){a=R(3,10);b=R(3,10);}else if(L===2){a=pickA([11,12,13,15,20,25,50]);b=R(2,9);}else{a=pickA([12,13,14,15,25,50]);b=pickA([a,R(4,12)]);}
+    if(Math.random()<.5)[a,b]=[b,a];const p=a*b,ask=L===1?pickA(["a","b","p"]):pickA(["a","b","p","p"]);
+    const cell=(v,k)=>ask===k?`<td class="ask">?</td>`:`<td>${v}</td>`,head=(v,k)=>ask===k?`<th class="ask">?</th>`:`<th>${v}</th>`;
+    const ans=ask==="a"?a:ask==="b"?b:p,ex=ask==="p"?`${a} · ${b} = ${fmt(p)}`:ask==="a"?`${fmt(p)} : ${b} = ${a}, denn ${a} · ${b} = ${fmt(p)}`:`${fmt(p)} : ${a} = ${b}, denn ${a} · ${b} = ${fmt(p)}`;
+    return {q:`<p class="q" style="text-align:center">Kopfrechnen: Was gehört in das gelbe Feld?</p><table class="mtab"><tr><th>·</th>${head(b,"b")}</tr><tr>${head(a,"a")}${cell(fmt(p),"p")}</tr></table>`,raw:true,a:ans,expl:ex};},
+  malmauer(L){const a=R(1,L===1?4:5),b=R(2,L===1?4:5),c=R(1,L===1?4:5),m1=a*b,m2=b*c,T=m1*m2;
+    const ask=L===1?"T":L===2?"c":"a",V={T,m1,m2,a,b,c},show=L===1?["a","b","c"]:L===2?["a","b","T"]:["b","c","T"];
+    const st=k=>k===ask?`<span class="b ask">?</span>`:show.includes(k)?`<span class="b">${V[k]}</span>`:`<span class="b">&nbsp;</span>`;
+    const html=`<div class="r">${st("T")}</div><div class="r">${st("m1")}${st("m2")}</div><div class="r">${st("a")}${st("b")}${st("c")}</div>`;
+    const full=`<div class="r"><span class="b">${T}</span></div><div class="r"><span class="b">${m1}</span><span class="b">${m2}</span></div><div class="r"><span class="b">${a}</span><span class="b">${b}</span><span class="b">${c}</span></div>`;
+    const hint=ask==="T"?`${a} · ${b} = ${m1}, ${b} · ${c} = ${m2}, oben ${m1} · ${m2} = ${T}`:ask==="c"?`Links: ${a} · ${b} = ${m1}. Oben: ${T} : ${m1} = ${m2}. Rechts unten: ${m2} : ${b} = ${c}`:`Rechts: ${b} · ${c} = ${m2}. Oben: ${T} : ${m2} = ${m1}. Links unten: ${m1} : ${b} = ${a}`;
+    return {q:`<p class="q" style="text-align:center">Mal-Mauer: Welche Zahl gehört in das gelbe Feld?</p><div class="wall">${html}</div><p class="small muted" style="text-align:center">Zwei Steine nebeneinander werden multipliziert.</p>`,raw:true,a:V[ask],expl:`<p>${hint}</p><div class="wall" style="margin-top:6px">${full}</div>`,explRaw:true};},
+  vorteil(L){const P=L===3?[[8,125],[4,25],[25,8],[2,50],[5,20]]:[[2,5],[5,20],[4,25],[2,50]];const [p1,p2]=pickA(P);
+    const x=R(3,L===1?9:13),y=R(2,9),f=L===1?pickA([[p1,x,p2],[x,p1,p2]]):pickA([[p1,x,p2,y],[x,p1,y,p2],[p1,x,y,p2]]);
+    const rest=L===1?[x]:[x,y],rp=rest.reduce((m,v)=>m*v,1),ans=p1*p2*rp;
+    return {q:`<p class="small muted">Rechne vorteilhaft:</p><div class="q big">${f.join(" · ")}</div>`,raw:true,a:ans,expl:`Vertauschen und verbinden: (${p1} · ${p2}) · ${rest.length>1?"("+rest.join(" · ")+")":rest[0]} = ${p1*p2} · ${rp} = ${fmt(ans)}`};},
+  ausmult(L){const minus=L>=2&&Math.random()<.45,t=L===3?pickA([R(2,9)*10,100]):R(2,L===1?5:9)*10,e=R(1,minus?Math.min(9,t-1):9),c=R(2,L===1?5:9),s=minus?t-e:t+e,op=minus?"−":"+";
+    return {q:`<p class="small muted">Multipliziere aus und rechne:</p><div class="q big">(${t} ${op} ${e}) · ${c}</div>`,raw:true,a:s*c,expl:`${t} · ${c} ${op} ${e} · ${c} = ${t*c} ${op} ${e*c} = ${s*c}`};},
+  ausklammern(L){const f=L===1?"plus":L===2?pickA(["plus","minus","vorne"]):pickA(["minus","vorne","geteilt","geteilt"]);let q,ans,ex;
+    if(f==="geteilt"){const c=R(3,9),tot=R(2,9)*10,x=R(3,tot-3),y=tot-x,m=Math.random()<.35;
+      if(m){const big=tot+R(1,5)*10;q=`${c*big} : ${c} − ${c*(big-tot)} : ${c}`;ans=tot;ex=`(${c*big} − ${c*(big-tot)}) : ${c} = ${c*tot} : ${c} = ${tot}`;}
+      else{q=`${c*x} : ${c} + ${c*y} : ${c}`;ans=tot;ex=`(${c*x} + ${c*y}) : ${c} = ${c*tot} : ${c} = ${tot}`;}}
+    else{const c=R(3,9),tot=R(2,L===1?5:9)*10;let a,b,s;
+      if(f==="minus"){b=R(11,49);a=tot+b;s=`${a} · ${c} − ${b} · ${c}`;}else{a=R(11,tot-2);b=tot-a;s=f==="vorne"?`${c} · ${a} + ${c} · ${b}`:`${a} · ${c} + ${b} · ${c}`;}
+      q=s;ans=tot*c;ex=f==="vorne"?`${c} · (${a} + ${b}) = ${c} · ${tot} = ${ans}`:`(${a} ${f==="minus"?"−":"+"} ${b}) · ${c} = ${tot} · ${c} = ${ans}`;}
+    return {q:`<p class="small muted">Klammere aus und rechne:</p><div class="q big">${q}</div>`,raw:true,a:ans,expl:"Ausklammern: "+ex};},
+  vorrang(L){const [n,p]=pickA(S.name?NAMES.concat([[S.name,"er"]]):NAMES);const P=p.charAt(0).toUpperCase()+p.slice(1);
+    if(Math.random()<.5){const S2=[
+        ()=>{const a=R(2,9),b=R(2,5),k=R(3,6);return {t:`${n} hat ${a} Tennisbälle. Jede Woche bekommt ${p} ${b} Bälle dazu, und das ${k} Wochen lang. Wie viele Bälle hat ${p} dann?`,r:`${a} + ${k} · ${b}`,w:[`(${a} + ${b}) · ${k}`,`${a} · ${k} + ${b}`],v:a+k*b};},
+        ()=>{const k=R(2,4),a=R(3,6),b=R(2,4);return {t:`${n} kauft ${k} Dosen Bälle. In jeder Dose sind ${a} gelbe und ${b} orange Bälle. Wie viele Bälle sind das?`,r:`${k} · (${a} + ${b})`,w:[`${k} · ${a} + ${b}`,`${k} + ${a} · ${b}`],v:k*(a+b)};},
+        ()=>{const k=R(3,6),a=R(3,8),b=R(2,9);return {t:`${k} Kinder bekommen je ${a} Bälle. Der Trainer behält ${b} Bälle für sich. Wie viele Bälle waren es?`,r:`${k} · ${a} + ${b}`,w:[`${k} · (${a} + ${b})`,`(${k} + ${b}) · ${a}`],v:k*a+b};},
+        ()=>{const g=R(30,60),k=R(2,4),c=R(3,8);return {t:`${n} hat ${g} €. ${P} kauft ${k} Griffbänder zu je ${c} €. Wie viel Geld bleibt übrig?`,r:`${g} − ${k} · ${c}`,w:[`(${g} − ${k}) · ${c}`,`${g} − ${k} + ${c}`],v:g-k*c};}];
+      const x=pickA(S2)(),o=shuffle([x.r].concat(x.w));
+      return {kind:"mc",q:`<p class="q">${esc(x.t)}</p><p class="q" style="text-align:center">Welche Rechnung passt?</p>`,raw:true,o,a:o.indexOf(x.r),expl:`${x.r} = ${x.v}. Denk an Punkt vor Strich: Was zuerst passiert, muss in die Klammer.`};}
+    const f=pickA(["a+b:c","a-b:c","a+b*c"]);let s,her,right,a,inner,iv,op;
+    if(f==="a+b*c"){a=R(5,20);const b=R(2,6),c=R(2,5);op="+";inner=`${b} · ${c}`;iv=b*c;s=`${a} + ${inner}`;her=`${s} = ${a+b} · ${c} = ${(a+b)*c}`;}
+    else{const c=R(3,9),q=R(2,9),b=c*q;a=c*R(q+2,q+9);op=f==="a+b:c"?"+":"−";inner=`${b} : ${c}`;iv=q;s=`${a} ${op} ${inner}`;her=`${s} = ${op==="+"?a+b:a-b} : ${c} = ${(op==="+"?a+b:a-b)/c}`;}
+    right=op==="+"?a+iv:a-iv;const wrong=evalLTR(s),o=shuffle([...new Set([String(right),String(wrong),String(right+pickA([1,-1,10]))])]);
+    return {kind:"mc",q:`<p class="q">Susanne hat falsch gerechnet:</p><div class="q" style="text-align:center;font-weight:800">${her}</div><p class="q" style="text-align:center">Was ist das richtige Ergebnis?</p>`,raw:true,o,a:o.indexOf(String(right)),expl:`Punkt vor Strich! Zuerst ${inner} = ${iv}, dann ${a} ${op} ${iv} = ${right}. Susanne hat von links nach rechts gerechnet.`};},
+  faktor(L){const a=pickA([12,8,6,10,16,4]),b=R(2,9),p=a*b;
+    const V=[["den 1. Faktor halbiert","Der 1. Faktor wird halbiert",`${a/2} · ${b}`,p/2,"Er wird halbiert."],["den 2. Faktor verdoppelt","Der 2. Faktor wird verdoppelt",`${a} · ${2*b}`,2*p,"Er wird verdoppelt."],["beide Faktoren verdoppelt","Beide Faktoren werden verdoppelt",`${2*a} · ${2*b}`,4*p,"Er wird vervierfacht."],["den 1. Faktor halbiert und den 2. Faktor verdoppelt","Der 1. Faktor wird halbiert, der 2. verdoppelt",`${a/2} · ${2*b}`,p,"Er bleibt gleich."],["den 2. Faktor vervierfacht","Der 2. Faktor wird vervierfacht",`${a} · ${4*b}`,4*p,"Er wird vervierfacht."]];
+    const [w,w1,neu,val,txt]=pickA(L===1?V.slice(0,2):V);
+    if(L===1)return {q:`<p class="q" style="text-align:center;font-weight:800">${a} · ${b} = ${p}</p><p class="q">${w1}. Wie groß ist der Wert des Produkts jetzt?</p><div class="q big">${neu} = ?</div>`,raw:true,a:val,expl:`${neu} = ${val}. ${txt.replace("Er wird","Der Wert des Produkts wird")}`};
+    const o=["Er wird halbiert.","Er wird verdoppelt.","Er wird vervierfacht.","Er bleibt gleich."];
+    return {kind:"mc",q:`<p class="q" style="text-align:center;font-weight:800">${a} · ${b} = ${p}</p><p class="q">Wie ändert sich der Wert des Produkts, wenn man ${w}?</p>`,raw:true,o,a:o.indexOf(txt),expl:`${neu} = ${val}. Vorher ${p}, jetzt ${val}: ${txt}`};},
+  sach5(L){const [n,p]=pickA(S.name?NAMES.concat([[S.name,"er"],[S.name,"er"]]):NAMES);const P=p.charAt(0).toUpperCase()+p.slice(1);
+    const T=[
+      ()=>{let pp;do{pp=[R(9,20),R(9,20),R(9,20)];}while(new Set(pp).size<3);const k=[R(3,5),R(4,6),R(5,7)],m=["Bus","Zug","Auto"];const best=Math.min(...pp);
+        return {t:`Drei Tennisteams fahren zum Turnier. Team Bus: ${k[0]} Kinder zahlen ${k[0]*pp[0]} €. Team Zug: ${k[1]} Kinder zahlen ${k[1]*pp[1]} €. Team Auto: ${k[2]} Kinder zahlen ${k[2]*pp[2]} €. Wie viel Euro zahlt ein Kind beim günstigsten Verkehrsmittel?`,a:best,u:"€",ex:`Pro Kind: Bus ${k[0]*pp[0]} : ${k[0]} = ${pp[0]} €, Zug ${k[1]*pp[1]} : ${k[1]} = ${pp[1]} €, Auto ${k[2]*pp[2]} : ${k[2]} = ${pp[2]} €. Am günstigsten: ${m[pp.indexOf(best)]} mit ${best} €`};},
+      ()=>{const k=R(8,15),a=R(2,6),b=R(8,14);return {t:`Im Tenniscamp gibt es ${k} kleine Zimmer mit je ${a} Betten und ${k} große Zimmer mit je ${b} Betten. Wie viele Kinder können übernachten?`,a:k*(a+b),u:"Kinder",ex:`Ausklammern: ${k} · ${a} + ${k} · ${b} = ${k} · (${a} + ${b}) = ${k} · ${a+b} = ${k*(a+b)}`};},
+      ()=>{const tot=pickA([20,30,40]),a=R(8,tot-8),b=tot-a;return {t:`Zum Vereinsfrühstück kauft ${n} ${a} Brötchen und ${n==="Jonas"?"Elif":"Jonas"} kauft ${b} Brötchen. Ein Brötchen kostet 20 ct. Wie viel Cent kosten alle Brötchen?`,a:tot*20,u:"ct",ex:`(${a} + ${b}) · 20 = ${tot} · 20 = ${tot*20} ct, also ${tot*20/100} €`};},
+      ()=>{const r1=R(2,5),r2=R(3,7),s=R(6,12);return {t:`Auf der Tribüne am Center Court gibt es ${r1} rote Reihen und ${r2} blaue Reihen. In jeder Reihe sind ${s} Plätze. Wie viele Plätze gibt es insgesamt?`,a:(r1+r2)*s,u:"Plätze",ex:`(${r1} + ${r2}) · ${s} = ${r1+r2} · ${s} = ${(r1+r2)*s}`};},
+      ()=>{const r=R(3,6),c=pickA([15,20,25,12]);return {t:`Auf dem Parkplatz am Tennisverein gibt es ${r} Reihen mit je ${c} Autos. Wie viele Autoräder sind das zusammen?`,a:r*c*4,u:"Räder",ex:`${r} · ${c} · 4 = ${r} · (${c} · 4) = ${r} · ${c*4} = ${r*c*4}`};},
+      ()=>{const st=R(3,20),k=pickA([4,6,8,10]);return {t:`Rechentrick: ${n} startet mit der Zahl ${st}. Multipliziere mit 2. Addiere ${k}. Dividiere durch 2. Subtrahiere die Anfangszahl. Welche Zahl kommt heraus?`,a:k/2,u:"",ex:`${st} · 2 = ${2*st}, + ${k} = ${2*st+k}, : 2 = ${st+k/2}, − ${st} = ${k/2}. Probier eine andere Startzahl: Es kommt immer ${k/2} heraus, denn die Hälfte von ${k} bleibt übrig.`};},
+      ()=>{const d=R(3,8),k=R(12,39);return {t:`Der Trainer verteilt ${d*k} Bälle gleichmäßig auf ${d} Körbe. Wie viele Bälle kommen in jeden Korb?`,a:k,u:"Bälle",ex:`${d*k} : ${d} = ${k}. Probe: ${k} · ${d} = ${d*k}`};}
+    ];
+    const x=pickA(L===1?T.slice(1,5).concat([T[6]]):T)();return {q:`<p class="q">${esc(x.t)}</p>`,raw:true,a:x.a,unit:x.u,expl:x.ex};},
   /* Kapitel 3: Sachaufgaben mit Größen */
   gtext(L){const [n,p]=pickA(S.name?NAMES.concat([[S.name,"er"]]):NAMES);
     const T=[
@@ -923,7 +1000,7 @@ const BASIS=["plus","minus","mal","geteilt","begriffe","ueberschlag","luecke","m
 /* Schulbuch-Kapitel (Dreifach Mathe 5). Die Eltern stellen das aktuelle Kapitel ein. */
 const KAP={2:{short:"2 · Plus und Minus",n:"Kapitel 2: Addieren und Subtrahieren",s:["worte","geschickt","klammer","schriftlich","ueberschlag","luecke","text"]},
   3:{short:"3 · Größen",n:"Kapitel 3: Mit Größen rechnen",s:["groessen","zeit","gtext","groessen"]},
-  5:{short:"5 · Mal und Geteilt",n:"Kapitel 5: Multiplizieren und Dividieren",s:["worte","klammer","schriftmal","mal","geteilt","text"]}};
+  5:{short:"5 · Mal und Geteilt",n:"Kapitel 5: Multiplizieren und Dividieren",s:["begriffe","zerlegen","probe","maltab","malmauer","vorteil","faktor","klammer","vorrang","ausmult","ausklammern","sach5","worte","zerlegen","klammer","ausklammern","sach5"]}};
 function mTasks(n,mode){
   const acc=k=>{const s=S.m[k];return s&&s.n?s.ok/s.n:.6;};
   const ks=(KAP[S.mk]||KAP[2]).s;let chosen,pool;
@@ -967,6 +1044,7 @@ function mistake(t,val){
       if(val===""||val==null)return "leer";
       if(t.skill==="ueberschlag"&&nums.length>=2){const [x,y]=nums.slice(-2),f=(p,r)=>op==="+"?p+r:p-r;
         if(v===f(x,y))return "genau-statt-gerundet";if(v===f(r10(x),y)||v===f(x,r10(y)))return "nur-eine-gerundet";}
+      if(t.skill==="ausmult"||t.skill==="ausklammern"){if(v===evalLTR(q.replace("= ?",""))&&v!==a)return "punkt-vor-strich";}
       if(t.skill==="klammer"){const ltr=evalLTR(q.replace("= ?","")),inner=(q.match(/\(([^)]*)\)/)||[])[1];
         if(v===ltr&&ltr!==a)return /\(/.test(q)?"klammer-uebersehen":"punkt-vor-strich";
         if(inner&&v===evalLTR(inner))return "nur-klammer";}
@@ -1409,7 +1487,7 @@ function taskPrompt(t){
   if(t.subj==="s")return "Wo bin ich? Schreib es auf Englisch!";
   if(t.subj==="d"){const d=t.item;if(d.kind==="q")return {zeitform:"Welche Zeitform ist das? Die verwechsle ich immer.",steigerung:"Wie geht das weiter? Hilf mir!",satzglied:"Satzglieder! Weißt du die Antwort?",satzzeichen:"Welches Zeichen gehört ans Ende?",rede:"Wo kommen bei der wörtlichen Rede die Zeichen hin?",pronomen:"Welches Wort passt in die Lücke?"}[d.cat]||"Weißt du die Antwort?";
     return {gap:"Welche Buchstaben fehlen da?",gross:"Welches Wort muss man großschreiben?",wortart:"Welche Wortart ist das?",fehler:"Ein Wort ist falsch geschrieben. Findest du es?"}[d.kind];}
-  return {plus:"Rechnest du das für mich im Kopf?",minus:"Rechnest du das für mich im Kopf?",mal:"Einmaleins! Weißt du es?",geteilt:"Wie oft passt das rein? Ich komm nicht drauf.",begriffe:"Wie heißt die markierte Zahl? Ich hab's vergessen.",ueberschlag:"Erst runden, dann rechnen. Hilfst du mir?",luecke:"Welche Zahl fehlt da? Ich seh nur ein Fragezeichen.",mauer:"Welche Zahl kommt oben auf die Mauer?",probe:"Stimmt die Rechnung? Mach mal die Probe!",schriftlich:"Schriftlich rechnen kannst du besser als ich!",text:"Lies genau! Was kommt raus?",worte:"Was soll ich da rechnen? Lies ganz genau!",geschickt:"Geht das auch schlau? Rechne geschickt!",klammer:"Was rechnet man hier zuerst?",groessen:"Rechnest du das für mich um?",zeit:"Wie lange dauert das? Ich hab keine Uhr.",schriftmal:"Schriftlich malnehmen kannst du besser als ich!",gtext:"Lies genau! Was kommt raus?"}[t.skill];
+  return {plus:"Rechnest du das für mich im Kopf?",minus:"Rechnest du das für mich im Kopf?",mal:"Einmaleins! Weißt du es?",geteilt:"Wie oft passt das rein? Ich komm nicht drauf.",begriffe:"Wie heißt die markierte Zahl? Ich hab's vergessen.",ueberschlag:"Erst runden, dann rechnen. Hilfst du mir?",luecke:"Welche Zahl fehlt da? Ich seh nur ein Fragezeichen.",mauer:"Welche Zahl kommt oben auf die Mauer?",probe:"Stimmt die Rechnung? Mach mal die Probe!",schriftlich:"Schriftlich rechnen kannst du besser als ich!",text:"Lies genau! Was kommt raus?",worte:"Was soll ich da rechnen? Lies ganz genau!",geschickt:"Geht das auch schlau? Rechne geschickt!",klammer:"Was rechnet man hier zuerst?",groessen:"Rechnest du das für mich um?",zeit:"Wie lange dauert das? Ich hab keine Uhr.",schriftmal:"Schriftlich malnehmen kannst du besser als ich!",gtext:"Lies genau! Was kommt raus?",zerlegen:"Zerlegen macht es leichter. Wie geht das?",maltab:"Was fehlt in der Tabelle?",malmauer:"Eine Mauer mit Mal! Welche Zahl fehlt?",vorteil:"Welche Zahlen passen gut zusammen?",ausmult:"Erst ausmultiplizieren, dann ist es leicht!",ausklammern:"Welche Zahl kann ich ausklammern?",vorrang:"Punkt vor Strich, oder? Hilf mir!",faktor:"Was passiert mit dem Produkt?",sach5:"Lies genau! Was kommt raus?"}[t.skill];
 }
 function optsHTML(o,a,A,grid){const cols=typeof grid==="number"?grid:0;const words=o.some(x=>String(x).length>4);
   return `<div class="opts ${grid?"grid":""} ${grid&&words?"words":""}" ${cols?`style="grid-template-columns:repeat(${cols},minmax(0,1fr))"`:""}>${o.map((x,i)=>{let c="";if(A){if(i===a)c="right";else if(i===A.val)c="wrong";}return `<button class="opt ${c}" data-act="pick" data-v="${i}" ${A?"disabled":""}>${esc(x)}</button>`;}).join("")}</div>`;}
