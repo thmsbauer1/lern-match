@@ -297,7 +297,7 @@ window.INHALTE = {
     }
     ,{
       /* Unit 3 nach dem Buch (Vokabelseite Unit 3, S. 47–49). Neue Seiten unten anhängen. */
-      unit: "Orange Line 1 · Unit 3",
+      unit: "Orange Line 1 · Unit 3 · Daily life",
       woerter: [
         // Listening, Seite 47
         ["über (ein Thema: The song is ___ love.)", ["about"]],
@@ -321,7 +321,31 @@ window.INHALTE = {
         ["Was ist los?; Was stimmt nicht?", ["What's wrong", "What is wrong"]],
         ["so; also; daher (I'm ___ cold.)", ["so"]],
         ["glücklich", ["happy"]],
-        ["das Wasser", ["water"]]
+        ["das Wasser", ["water"]],
+        // Unit 3 Daily life, Seite 56–57 (Vokabelseiten 240–241)
+        ["täglich; Alltags-", ["daily"]],
+        ["der Tanz; Tanz-", ["dance"]],
+        ["der Klub; die Schul-AG", ["club"]],
+        ["nach (zeitlich: ___ school)", ["after"]],
+        ["montags", ["on Mondays"], "Genauso: on Tuesdays, on Wednesdays … Wochentage immer groß."],
+        ["das Tanzen", ["dancing"]],
+        ["essen (I ___ an apple.)", ["to eat"]],
+        ["Uhr (bei vollen Stunden: It's six ___.)", ["o'clock"]],
+        ["abends", ["in the evening", "in the evenings"]],
+        ["spielen", ["to play"]],
+        ["der Computer", ["computer"]],
+        ["fernsehen", ["to watch TV", "to watch television"]],
+        ["ansehen; anschauen; beobachten", ["to watch"]],
+        ["das Video", ["video"]],
+        ["oft; häufig", ["often"]],
+        ["das Haustier", ["pet"]],
+        ["den Hund spazieren führen", ["to take the dog for a walk"]],
+        ["nehmen; mitnehmen", ["to take"]],
+        ["der Spaziergang", ["walk"]],
+        ["der Nachbar / die Nachbarin", ["neighbour", "neighbor"]],
+        // Station 1, Seite 58
+        ["Freizeit- (___ activities)", ["free-time", "free time"]],
+        ["die Aktivität", ["activity"]]
       ]
     }
   ],
@@ -416,14 +440,39 @@ window.INHALTE = {
     "What's wrong": ["*Was ist los*, Lobbi? Du siehst traurig aus.", "*What's wrong*, Lobbi? You look sad.", "wrong = falsch. Wörtlich: Was ist falsch?"],
     "so": ["Ich bin *so* müde.", "I'm *so* tired.", "Wie im Deutschen. so heißt auch also oder deshalb."],
     "happy": ["Ace ist *glücklich* – er ist der Sieger!", "Ace is *happy* – he is the winner!", "Happy Birthday kennst du schon! Mit Doppel-p: ha-pp-y."],
-    "water": ["Nach dem Match trinke ich viel *Wasser*.", "After the match I drink lots of *water*.", "Wasser → water: Aus ss wird t."]
+    "water": ["Nach dem Match trinke ich viel *Wasser*.", "After the match I drink lots of *water*.", "Wasser → water: Aus ss wird t."],
+    "daily": ["Lern-Match ist mein *tägliches* Training.", "Lern-Match is my *daily* training.", "daily kommt von day: daily = every day. Aus dem y wird i: da-i-ly."],
+    "dance": ["Lobbis *Tanz* ist sehr lustig.", "Lobbi's *dance* is very funny.", "dance mit c – das c klingt hier wie ein scharfes s."],
+    "club": ["Ich bin im Tennis*klub*.", "I'm in the tennis *club*.", "Vorne c, hinten b: club. In der Schule heißt eine AG auch club."],
+    "after": ["*Nach* der Schule spiele ich Tennis.", "*After* school I play tennis.", "after kennst du schon aus afternoon: nach dem Mittag."],
+    "on Mondays": ["*Montags* habe ich Training.", "I have training *on Mondays*.", "on + Wochentag + s = jeden Montag. Wochentage schreibt man immer groß."],
+    "dancing": ["Lobbi liebt *Tanzen*.", "Lobbi loves *dancing*.", "dance + ing: Das e fällt weg – danc-ing."],
+    "to eat": ["Ace *isst* einen Apfel.", "Ace *eats* an apple.", "eat = essen. Bei Mahlzeiten sagt man oft have: have lunch."],
+    "o'clock": ["Es ist sechs *Uhr*.", "It's six *o'clock*.", "o'clock ist kurz für of the clock – darum der Apostroph. Nur bei vollen Stunden!"],
+    "in the evening": ["*Abends* lese ich ein Buch.", "*In the evening* I read a book.", "Mit in the davor. Morgens heißt in the morning."],
+    "to play": ["Wir *spielen* Tennis im Park.", "We *play* tennis in the park.", "play mit ay. Ein Spieler ist ein player."],
+    "computer": ["Papa arbeitet am *Computer*.", "Dad works on the *computer*.", "Wie im Deutschen. Betonung in der Mitte: com-PU-ter."],
+    "game": ["Wir spielen ein *Spiel*.", "We play a *game*.", "game = Spiel. Gamer kennst du sicher!"],
+    "to watch TV": ["Am Sonntag *sehen* wir *fern*.", "On Sunday we *watch TV*.", "Fernsehen heißt watch TV, nicht see TV. TV spricht man „ti-wi“."],
+    "to watch": ["Ich *schaue* mir das Tennisfinale an.", "I *watch* the tennis final.", "watch heißt auch Armbanduhr – auf die schaut man ja auch. Mit tch am Ende."],
+    "video": ["Wir drehen ein *Video* von Lobbis Trick.", "We make a *video* of Lobbi's trick.", "Wie im Deutschen, nur englisch gesprochen: „WI-di-ou“."],
+    "often": ["Ich spiele *oft* Tennis.", "I *often* play tennis.", "Das t spricht man nicht: „ofn“. often steht vor dem Tunwort: I often play."],
+    "football": ["In der Pause spielen wir *Fußball*.", "We play *football* at break.", "foot (Fuß) + ball. In Amerika heißt es soccer."],
+    "pet": ["Ein Fennek wäre mein Traum-*Haustier*.", "A fennec fox is my dream *pet*.", "pet = Haustier. Peter hat ein pet! 😄"],
+    "to take the dog for a walk": ["Ich *führe den Hund spazieren*.", "I *take the dog for a walk*.", "Wörtlich: Ich nehme den Hund mit auf einen Spaziergang."],
+    "to take": ["Ich *nehme* meinen Schläger mit.", "I *take* my racket with me.", "take = nehmen. Hinten das stumme e: ta-k-e."],
+    "walk": ["Wir machen einen *Spaziergang* im Park.", "We go for a *walk* in the park.", "Das l spricht man nicht: „wohk“ – wie bei talk."],
+    "neighbour": ["Unser *Nachbar* hat einen lauten Hund.", "Our *neighbour* has got a loud dog.", "Knifflig: nei-gh-bour. Das gh hört man nicht. In Amerika: neighbor."],
+    "free-time": ["Was machst du in deiner *Freizeit*?", "What do you do in your *free time*?", "free (frei) + time (Zeit). Vor einem Nomen mit Bindestrich: free-time activities."],
+    "activity": ["Tennis ist meine Lieblings*aktivität*.", "Tennis is my favourite *activity*.", "-ty wie -tät: activity – Aktivität. Mehrzahl: activities."]
   },
 
   vokabeltest: {
-    datum: "2026-12-02",
-    titel: "Unit 3, S. 47–49",
-    woerter: ["about", "photo", "every", "to want", "to go shopping", "fantastic", "smart", "to do", "light", "Stop it",
-      "fridge", "vacuum cleaner", "to clean", "cold", "to be cold", "to know", "What's wrong", "so", "happy", "water"]
+    datum: "2026-12-10",
+    titel: "Unit 3 Daily life, S. 56–58",
+    woerter: ["daily", "dance", "club", "after", "on Mondays", "dancing", "to eat", "o'clock", "in the evening", "to play",
+      "computer", "game", "to watch TV", "to watch", "video", "often", "football", "pet", "to take the dog for a walk",
+      "to take", "walk", "neighbour", "free-time", "activity"]
   },
 
   englischGrammatik: [
