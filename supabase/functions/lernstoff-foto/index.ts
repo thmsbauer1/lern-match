@@ -150,6 +150,16 @@ function clean(fach: string, a: Record<string, unknown>) {
   return null;
 }
 
+/* Abgeschnittenes JSON: bis zur letzten vollständigen Aufgabe kürzen und die Klammern schließen */
+function salvage(raw: string): Record<string, unknown> {
+  const start = raw.indexOf('"aufgaben"');
+  if (start < 0) return {};
+  for (let i = raw.lastIndexOf("}"); i > start; i = raw.lastIndexOf("}", i - 1)) {
+    try { return JSON.parse(raw.slice(0, i + 1) + "]}"); } catch { /* weiter vorne versuchen */ }
+  }
+  return {};
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Nur POST" }, 405);
@@ -170,11 +180,13 @@ Deno.serve(async (req) => {
   const memberId = members[0].id;
 
   /* 2. Eingabe prüfen */
-  let body: { fach?: unknown; thema?: unknown; notiz?: unknown; test?: unknown; bilder?: unknown };
+  let body: { fach?: unknown; thema?: unknown; notiz?: unknown; test?: unknown; bilder?: unknown; teil?: unknown; teile?: unknown };
   try { body = await req.json(); } catch { return json({ error: "Ungültige Anfrage" }, 400); }
   const fach = FAECHER.includes(String(body.fach)) ? String(body.fach) : "";
   if (!fach) return json({ error: "Bitte ein Fach wählen." }, 400);
   const thema = s(body.thema, 150), notiz = s(body.notiz, 500), test = !!body.test;
+  /* Viele Fotos schickt der Lernweg in Teilen (je 2–3 Fotos), damit die Antwort nicht zu lang wird */
+  const teile = Math.max(1, Math.min(10, Number(body.teile) || 1)), teil = Math.max(1, Math.min(teile, Number(body.teil) || 1));
   const bilder = (Array.isArray(body.bilder) ? body.bilder : [])
     .map((b: { typ?: unknown; daten?: unknown }) => ({ typ: String(b?.typ || ""), daten: String(b?.daten || "") }))
     .filter((b) => MEDIA.includes(b.typ) && b.daten.length > 100 && b.daten.length <= MAX_IMAGE_CHARS && /^[A-Za-z0-9+/=]+$/.test(b.daten.slice(0, 200)));
@@ -193,14 +205,14 @@ Deno.serve(async (req) => {
   if (!key) return json({ error: "Das Foto-Lesen ist noch nicht eingerichtet." }, 500);
   const system = ALLGEMEIN + "\n\n" + ({ deutsch: DEUTSCH, englisch: ENGLISCH, mathe: MATHE } as Record<string, string>)[fach];
   const menge = fach === "englisch"
-    ? "Menge: alle Vokabeln der Seiten (höchstens 60)."
+    ? "Menge: alle Vokabeln dieser Seiten (höchstens 40). Beispielsätze und Merkhilfen kurz halten."
     : test
-      ? "Es steht ein Test an. Decke ALLES ab, was auf den Seiten vorkommt (jede Regel, jeden Aufgabentyp), mit 20 bis 30 Aufgaben."
-      : "Menge: 12 bis 20 Aufgaben, je nach Umfang des Stoffs.";
+      ? `Es steht ein Test an. Decke ALLES ab, was auf diesen Seiten vorkommt (jede Regel, jeden Aufgabentyp), mit ${teile > 1 ? "12 bis 20" : "20 bis 30"} Aufgaben. Tipps kurz halten.`
+      : "Menge: 12 bis 20 Aufgaben, je nach Umfang des Stoffs. Tipps kurz halten.";
   const text = [
     thema ? `Thema laut Eltern: ${thema}` : "",
     notiz ? `Notiz der Eltern: ${notiz}` : "",
-    bilder.length ? `${bilder.length} Foto(s) anbei.` : "Kein Foto – erstelle die Aufgaben zum genannten Thema.",
+    bilder.length ? `${bilder.length} Foto(s) anbei.${teile > 1 ? ` Das ist Teil ${teil} von ${teile} eines Stapels Fotos zum selben Thema – erstelle Aufgaben nur zu DIESEN Fotos.` : ""}` : "Kein Foto – erstelle die Aufgaben zum genannten Thema.",
     menge,
   ].filter(Boolean).join("\n");
   const content = [
@@ -222,11 +234,16 @@ Deno.serve(async (req) => {
   }
   const data = await ar.json();
   let out: Record<string, unknown>;
+  const raw: string = (data.content || []).find((c: { type: string }) => c.type === "text")?.text || "{}";
+  let gekappt = false;
   try {
-    out = JSON.parse((data.content || []).find((c: { type: string }) => c.type === "text")?.text || "{}");
+    out = JSON.parse(raw);
   } catch (e) {
-    console.error("parse", data.stop_reason, String(e));
-    return json({ error: "Das Lesen hat nicht geklappt. Bitte nochmal versuchen, ggf. mit weniger Fotos." }, 502);
+    /* Antwort zu lang und abgeschnitten: alle vollständigen Aufgaben retten */
+    out = salvage(raw);
+    gekappt = true;
+    console.error("parse", data.stop_reason, String(e), "gerettet:", Array.isArray(out.aufgaben) ? out.aufgaben.length : 0);
+    if (!Array.isArray(out.aufgaben) || !out.aufgaben.length) return json({ error: "Das Lesen hat nicht geklappt. Bitte nochmal mit weniger Fotos auf einmal versuchen." }, 502);
   }
   const roh = (Array.isArray(out.aufgaben) ? out.aufgaben : []) as Record<string, unknown>[];
   const aufgaben = roh.map((a) => clean(fach, a)).filter(Boolean).slice(0, 60);
@@ -234,8 +251,9 @@ Deno.serve(async (req) => {
     method: "POST", headers: { ...H, Prefer: "return=minimal" },
     body: JSON.stringify({ member_id: memberId, app: "lernweg", kind: "lernstoff-foto", value: { fach, fotos: bilder.length, aufgaben: aufgaben.length, verworfen: roh.length - aufgaben.length, test } }),
   });
+  const hinweis = [s(out.hinweis, 600), gekappt ? "Die KI hat nicht alle Aufgaben zu diesen Fotos geschafft. Fehlt etwas, die letzten Seiten bitte nochmal einzeln mit „Seite dazu“ einlesen." : ""].filter(Boolean).join(" ");
   return json({
-    fach, titel: s(out.titel, 120), erkannt: s(out.erkannt, 400), hinweis: s(out.hinweis, 600),
+    fach, titel: s(out.titel, 120), erkannt: s(out.erkannt, 400), hinweis, gekappt,
     aufgaben, verworfen: roh.length - aufgaben.length, left: MAX_PER_DAY - used - 1,
   });
 });
