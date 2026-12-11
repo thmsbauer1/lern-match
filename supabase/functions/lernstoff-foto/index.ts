@@ -1,6 +1,7 @@
 /* lernstoff-foto – macht aus Fotos von Schulbuch- oder Heftseiten (oder nur aus einem Thema) Übungsaufgaben für Lern-Match.
-   Fächer: deutsch (Auswahlfragen, Lückenwörter, Fehlerwörter, Groß/klein), englisch (Vokabeln mit Beispielsatz und Merkhilfe),
-   mathe (Aufgaben mit Zahl als Antwort oder Auswahl).
+   Fächer: deutsch (Auswahlfragen, Lückenwörter, Fehlerwörter, Groß/klein, Lesetexte mit Fragen),
+   englisch mit art "vokabeln" (Vokabeln mit Beispielsatz und Merkhilfe) oder art "aufgaben" (Lesetexte mit Fragen, Grammatik),
+   mathe (Aufgaben mit Zahl als Antwort oder Auswahl). "fokus" = Wunsch der Eltern zu Schwerpunkt und Übungsform, hat Vorrang.
    Die Antwort ist nur ein Vorschlag: Im Lernweg prüft ein Familienmitglied jede Aufgabe, bevor sie gespeichert wird.
    Aufruf nur für angemeldete Familienmitglieder (eigene Prüfung unten, deshalb verify_jwt = false).
    Der Anthropic-Schlüssel liegt als Secret ANTHROPIC_API_KEY in Supabase, nie im Code. */
@@ -46,7 +47,8 @@ const DEUTSCH = `Fach: Deutsch. Mische passend zum Stoff diese Aufgabentypen:
 - "luecke": Rechtschreibwort mit fehlenden Buchstaben. "wort" = das ganze, richtig geschriebene Wort, "buchstaben" = der fehlende Teil (muss genau so im Wort vorkommen, z. B. Wort „Fahrrad“, Buchstaben „hr“), "optionen" = 2 oder 3 Schreibweisen für die Lücke inklusive der richtigen (z. B. ["h","hr","r"]), "richtig" = Position der richtigen.
 - "fehlerwort": "optionen" = drei Wörter, genau eines ist falsch geschrieben (ein typischer Kinderfehler). "richtig" = Position des FALSCHEN Wortes, "korrektur" = wie es richtig geschrieben wird.
 - "gross": "frage" = ein Satz, in dem genau ein Wort fälschlich kleingeschrieben ist. "optionen" = drei kleingeschriebene Wörter aus dem Satz, eines davon ist das, das man großschreiben muss. "richtig" = dessen Position.
-- "bereich": kurzer Name des Themas, z. B. „Kommasetzung“, „Satzglieder“, „Wörter mit h“. Gleiche Themen bekommen genau denselben Namen.
+- "geschichte": Lesetext mit Verständnisfragen – nur wenn auf den Fotos ein Lesetext steht oder die Eltern es im Fokus wünschen. "frage" = kurzer Titel, "text" = der Text (Absätze mit Zeilenumbruch), "fragen" = 3 bis 5 Fragen, je mit 3 Antworten in "optionen", "richtig" und "tipp" (wo im Text die Antwort steht).
+- "bereich": kurzer Name des Themas, z. B. „Kommasetzung“, „Satzglieder“, „Wörter mit h“, „Lesen“. Gleiche Themen bekommen genau denselben Namen.
 Felder, die ein Typ nicht braucht, bleiben leer ("" bzw. []).`;
 
 const ENGLISCH = `Fach: Englisch. Es geht um Vokabeln (Abfrage Deutsch → Englisch).
@@ -57,6 +59,17 @@ const ENGLISCH = `Fach: Englisch. Es geht um Vokabeln (Abfrage Deutsch → Engli
 - "satz_de" und "satz_en": ein kurzer Beispielsatz auf Deutsch und Englisch; das Wort in beiden Sätzen mit Sternchen markieren, z. B. „Ich spiele *jeden Tag* Tennis.“ / „I play tennis *every day*.“ Nur Wörter und Grammatik, die ein Kind nach einem halben Jahr Englisch versteht.
 - "merkhilfe": eine kurze Eselsbrücke oder Besonderheit (Ähnlichkeit zum Deutschen, Aussprache, Schreibfalle).
 Die Felder für Deutsch- und Matheaufgaben bleiben leer.`;
+
+const ENGLISCH_AUFGABEN = `Fach: Englisch – Aufgaben (KEINE Vokabelabfrage, die gibt es extra). Philip soll Englisch anwenden: Texte verstehen, Fragen beantworten, Grammatik und Satzbau üben.
+- "geschichte": ein kurzer englischer Text – kleine Geschichte, Dialog, Nachricht, Steckbrief oder Beschreibung, 50 bis 150 Wörter.
+  Steht auf den Fotos ein Lesetext, nimm genau diesen Text (abschreiben, bei sehr langen Texten einen zusammenhängenden Teil) und stelle Fragen dazu wie im Buch.
+  Sonst schreibe einen neuen Text zum Stoff der Seiten, gern mit den Figuren aus dem Buch oder aus Philips Welt (Tennis, Schule, Familie).
+  Nur Wörter und Grammatik, die bis zu diesen Seiten im Buch vorkamen. "frage" = kurzer Titel, "text" = der Text (Absätze mit Zeilenumbruch).
+  "fragen" = 3 bis 5 Verständnisfragen auf Englisch, je mit 3 Antworten in "optionen" und "richtig" (Position). Abwechslungsreich: Who/What/Where/When/Why, „True, false or not in the text?“ (Antworten genau "True", "False", "Not in the text"), Bedeutung eines Wortes im Text. "tipp" auf Deutsch: wo im Text die Antwort steht bzw. warum.
+- "frage": eine einzelne Aufgabe zu Grammatik oder Satzbau vom Stoff der Seiten, z. B. Lückensatz „Katie ___ in her room.“ mit ___ für die Lücke und den Antworten ["is","are","am"], „Which question is right?“, richtige Wortstellung. Frage auf Englisch, 2 bis 4 Antworten, "tipp" auf Deutsch mit der Regel.
+- "bereich": z. B. „Lesen“, „Simple present“, „Fragen bilden“, „Possessive pronouns“.
+- Wenn die Eltern nichts anderes wünschen: etwa die Hälfte als Texte mit Fragen, der Rest einzelne Aufgaben.
+Die Felder für Vokabeln, Deutsch- und Matheaufgaben bleiben leer.`;
 
 const MATHE = `Fach: Mathe. Erstelle Aufgaben zum Stoff der Seiten, ähnlich wie die Übungen im Buch, aber mit neuen Zahlen.
 - "zahl": Die Antwort ist eine ganze Zahl ab 0 (keine Kommazahlen, keine negativen Zahlen – Philip tippt sie auf einem Ziffernblock). "loesung" = die Zahl, "einheit" = Einheit oder leer (z. B. „cm“, „€“, „min“).
@@ -77,7 +90,7 @@ const SCHEMA = {
       items: {
         type: "object",
         properties: {
-          typ: { type: "string", enum: ["frage", "luecke", "fehlerwort", "gross", "zahl", "vokabel"] },
+          typ: { type: "string", enum: ["frage", "luecke", "fehlerwort", "gross", "zahl", "vokabel", "geschichte"] },
           bereich: { type: "string" },
           frage: { type: "string" },
           optionen: { type: "array", items: { type: "string" } },
@@ -94,8 +107,18 @@ const SCHEMA = {
           satz_de: { type: "string" },
           satz_en: { type: "string" },
           merkhilfe: { type: "string" },
+          text: { type: "string" },
+          fragen: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { frage: { type: "string" }, optionen: { type: "array", items: { type: "string" } }, richtig: { type: "integer" }, tipp: { type: "string" } },
+              required: ["frage", "optionen", "richtig", "tipp"],
+              additionalProperties: false,
+            },
+          },
         },
-        required: ["typ", "bereich", "frage", "optionen", "richtig", "tipp", "wort", "buchstaben", "korrektur", "loesung", "einheit", "de", "en", "notiz", "satz_de", "satz_en", "merkhilfe"],
+        required: ["typ", "bereich", "frage", "optionen", "richtig", "tipp", "wort", "buchstaben", "korrektur", "loesung", "einheit", "de", "en", "notiz", "satz_de", "satz_en", "merkhilfe", "text", "fragen"],
         additionalProperties: false,
       },
     },
@@ -108,13 +131,29 @@ const s = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const list = (v: unknown, k: number, n: number) => (Array.isArray(v) ? v : []).map((x) => s(x, n)).filter(Boolean).slice(0, k);
 
 /* Ergebnis prüfen und aufräumen: nur Aufgaben, die in Lern-Match auch funktionieren */
-function clean(fach: string, a: Record<string, unknown>) {
+function mc(a: Record<string, unknown>, qMax = 600) {
+  const q = s(a.frage, qMax), opt = list(a.optionen, 4, 120), r = Number(a.richtig);
+  if (!q || opt.length < 2 || !Number.isInteger(r) || r < 0 || r >= opt.length || new Set(opt).size !== opt.length) return null;
+  return { frage: q, optionen: opt, richtig: r, tipp: s(a.tipp, 300) };
+}
+function clean(fach: string, art: string, a: Record<string, unknown>) {
   const typ = String(a.typ || "");
   const bereich = s(a.bereich, 50) || "Neuer Stoff";
   const tipp = s(a.tipp, 300);
   const opt = list(a.optionen, 4, 120);
   const r = Number(a.richtig);
   const okIdx = Number.isInteger(r) && r >= 0 && r < opt.length && new Set(opt).size === opt.length;
+  if (typ === "geschichte" && (fach === "deutsch" || art === "aufgaben")) {
+    const text = String(a.text ?? "").trim().slice(0, 2500);
+    const fragen = (Array.isArray(a.fragen) ? a.fragen : []).map((f) => mc(f as Record<string, unknown>, 300)).filter(Boolean).slice(0, 8);
+    if (text.length < 40 || !fragen.length) return null;
+    return { typ, bereich: s(a.bereich, 50) || "Lesen", frage: s(a.frage, 100), text, fragen };
+  }
+  if (fach === "englisch" && art === "aufgaben") {
+    if (typ !== "frage") return null;
+    const m = mc(a);
+    return m ? { typ, bereich, ...m } : null;
+  }
   if (fach === "englisch") {
     const de = s(a.de, 120), en = list(a.en, 4, 80);
     if (!de || !en.length) return null;
@@ -180,17 +219,18 @@ Deno.serve(async (req) => {
   const memberId = members[0].id;
 
   /* 2. Eingabe prüfen */
-  let body: { fach?: unknown; thema?: unknown; notiz?: unknown; test?: unknown; bilder?: unknown; teil?: unknown; teile?: unknown };
+  let body: { fach?: unknown; art?: unknown; thema?: unknown; notiz?: unknown; fokus?: unknown; test?: unknown; bilder?: unknown; teil?: unknown; teile?: unknown };
   try { body = await req.json(); } catch { return json({ error: "Ungültige Anfrage" }, 400); }
   const fach = FAECHER.includes(String(body.fach)) ? String(body.fach) : "";
   if (!fach) return json({ error: "Bitte ein Fach wählen." }, 400);
-  const thema = s(body.thema, 150), notiz = s(body.notiz, 500), test = !!body.test;
+  const art = fach === "englisch" && body.art === "aufgaben" ? "aufgaben" : fach === "englisch" ? "vokabeln" : "";
+  const thema = s(body.thema, 150), notiz = s(body.notiz, 500), fokus = s(body.fokus, 1000), test = !!body.test;
   /* Viele Fotos schickt der Lernweg in Teilen (je 2–3 Fotos), damit die Antwort nicht zu lang wird */
   const teile = Math.max(1, Math.min(10, Number(body.teile) || 1)), teil = Math.max(1, Math.min(teile, Number(body.teil) || 1));
   const bilder = (Array.isArray(body.bilder) ? body.bilder : [])
     .map((b: { typ?: unknown; daten?: unknown }) => ({ typ: String(b?.typ || ""), daten: String(b?.daten || "") }))
     .filter((b) => MEDIA.includes(b.typ) && b.daten.length > 100 && b.daten.length <= MAX_IMAGE_CHARS && /^[A-Za-z0-9+/=]+$/.test(b.daten.slice(0, 200)));
-  if (!bilder.length && !thema && !notiz) return json({ error: "Bitte ein Foto aufnehmen oder ein Thema eintragen." }, 400);
+  if (!bilder.length && !thema && !notiz && !fokus) return json({ error: "Bitte ein Foto aufnehmen oder ein Thema eintragen." }, 400);
   if (bilder.length > MAX_IMAGES) return json({ error: `Höchstens ${MAX_IMAGES} Fotos auf einmal.` }, 400);
   if (bilder.reduce((a, b) => a + b.daten.length, 0) > MAX_TOTAL_CHARS) return json({ error: "Die Fotos sind zusammen zu groß. Bitte weniger Fotos auf einmal." }, 400);
 
@@ -203,14 +243,17 @@ Deno.serve(async (req) => {
   /* 4. KI fragen */
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "Das Foto-Lesen ist noch nicht eingerichtet." }, 500);
-  const system = ALLGEMEIN + "\n\n" + ({ deutsch: DEUTSCH, englisch: ENGLISCH, mathe: MATHE } as Record<string, string>)[fach];
-  const menge = fach === "englisch"
+  const system = ALLGEMEIN + "\n\n" + (art === "aufgaben" ? ENGLISCH_AUFGABEN : ({ deutsch: DEUTSCH, englisch: ENGLISCH, mathe: MATHE } as Record<string, string>)[fach]);
+  const menge = art === "vokabeln"
     ? "Menge: alle Vokabeln dieser Seiten (höchstens 40). Beispielsätze und Merkhilfen kurz halten."
+    : art === "aufgaben"
+    ? `Menge: ${teile > 1 ? "1 bis 2 Texte mit Fragen und 4 bis 8 einzelne Aufgaben" : test ? "3 bis 4 Texte mit Fragen und 8 bis 12 einzelne Aufgaben" : "2 bis 3 Texte mit Fragen und 6 bis 10 einzelne Aufgaben"} zu diesen Seiten. Tipps kurz halten.`
     : test
       ? `Es steht ein Test an. Decke ALLES ab, was auf diesen Seiten vorkommt (jede Regel, jeden Aufgabentyp), mit ${teile > 1 ? "12 bis 20" : "20 bis 30"} Aufgaben. Tipps kurz halten.`
       : "Menge: 12 bis 20 Aufgaben, je nach Umfang des Stoffs. Tipps kurz halten.";
   const text = [
     thema ? `Thema laut Eltern: ${thema}` : "",
+    fokus ? `WICHTIG – Fokus und Übungsform laut Eltern (hat Vorrang vor den Vorgaben zu Mischung und Menge): ${fokus}` : "",
     notiz ? `Notiz der Eltern: ${notiz}` : "",
     bilder.length ? `${bilder.length} Foto(s) anbei.${teile > 1 ? ` Das ist Teil ${teil} von ${teile} eines Stapels Fotos zum selben Thema – erstelle Aufgaben nur zu DIESEN Fotos.` : ""}` : "Kein Foto – erstelle die Aufgaben zum genannten Thema.",
     menge,
@@ -246,14 +289,14 @@ Deno.serve(async (req) => {
     if (!Array.isArray(out.aufgaben) || !out.aufgaben.length) return json({ error: "Das Lesen hat nicht geklappt. Bitte nochmal mit weniger Fotos auf einmal versuchen." }, 502);
   }
   const roh = (Array.isArray(out.aufgaben) ? out.aufgaben : []) as Record<string, unknown>[];
-  const aufgaben = roh.map((a) => clean(fach, a)).filter(Boolean).slice(0, 60);
+  const aufgaben = roh.map((a) => clean(fach, art, a)).filter(Boolean).slice(0, 60);
   await fetch(`${SB}/rest/v1/activity_log`, {
     method: "POST", headers: { ...H, Prefer: "return=minimal" },
-    body: JSON.stringify({ member_id: memberId, app: "lernweg", kind: "lernstoff-foto", value: { fach, fotos: bilder.length, aufgaben: aufgaben.length, verworfen: roh.length - aufgaben.length, test } }),
+    body: JSON.stringify({ member_id: memberId, app: "lernweg", kind: "lernstoff-foto", value: { fach, art, fotos: bilder.length, aufgaben: aufgaben.length, verworfen: roh.length - aufgaben.length, test } }),
   });
   const hinweis = [s(out.hinweis, 600), gekappt ? "Die KI hat nicht alle Aufgaben zu diesen Fotos geschafft. Fehlt etwas, die letzten Seiten bitte nochmal einzeln mit „Seite dazu“ einlesen." : ""].filter(Boolean).join(" ");
   return json({
-    fach, titel: s(out.titel, 120), erkannt: s(out.erkannt, 400), hinweis, gekappt,
+    fach, art, titel: s(out.titel, 120), erkannt: s(out.erkannt, 400), hinweis, gekappt,
     aufgaben, verworfen: roh.length - aufgaben.length, left: MAX_PER_DAY - used - 1,
   });
 });

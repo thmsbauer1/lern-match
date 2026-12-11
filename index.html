@@ -272,6 +272,8 @@ select.inp{min-height:48px}
 .tab[aria-current="page"]{color:var(--ink);background:var(--chip);box-shadow:inset 0 4px 0 var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);font-family:var(--f-display);padding:10px 16px;border:3px solid var(--line);z-index:40;max-width:calc(100% - 32px);text-align:center}
 .note{font-size:.85rem;color:var(--muted);border-left:4px solid var(--gold);padding-left:10px}
+.story{background:var(--card,#fff);border:2px solid currentColor;border-radius:10px;padding:10px 12px;margin-bottom:10px;max-height:42vh;overflow:auto;font-size:1.02rem;line-height:1.5}
+.story b{display:block;margin-bottom:4px}.story p{margin:0 0 6px}
 .satz{font-size:1.05rem;font-style:italic;color:var(--muted);margin-top:-6px}
 .satz b{color:var(--ink);font-style:normal}
 .satz-en{font-size:1.1rem;font-weight:800}
@@ -763,10 +765,18 @@ function sceneTasks(n){const bx=k=>{const w=scWord(k),s=w&&enState(w.id);return 
   return shuffle(out).map(sceneTask);}
 
 /* Englisch-Grammatik: Lückensätze */
-const EG=((window.INHALTE&&INHALTE.englischGrammatik)||[]).map(x=>({id:"g-"+x[0],s:x[0],o:x[1],a:x[2],tip:x[3]||""}));
-function egTasks(n){const st=id=>S.eg[id]||{ok:0,n:0,last:null};
+const EG=((window.INHALTE&&INHALTE.englischGrammatik)||[]).map(x=>({id:"g-"+x[0],s:x[0],o:x[1],a:x[2],tip:x[3]||""}))
+  /* Englisch-Aufgaben aus dem Lernweg (Lesetexte mit Fragen, Grammatik) */
+  .concat(((window.INHALTE&&INHALTE.stoffEa)||[]).filter(x=>x.typ==="frage"&&Array.isArray(x.optionen)).map(x=>({id:"s-"+x.id,s:x.frage,o:x.optionen,a:x.richtig,tip:x.tipp||"",story:x.story||null,st:{set:x.set,test:x.test},stoff:true})));
+const egGap=g=>g.s.includes("___");
+/* Englisch im Match: sonst 2 Grammatik-/Leseaufgaben, vor einem Englischtest (Aufgaben) etwa die Hälfte */
+function eMix(n){const T=stTest("g"),k=T?Math.ceil(n*(stDaysLeft(T)<=1?.7:.5)):EG.some(g=>g.stoff&&!S.eg[g.id])?3:2;return shuffle(enTasks(n-k).concat(egTasks(k)));}
+function egTasks(n){const T=stTest("g");if(T){const pre=stPick("g",n);if(pre.length>=n)return pre;return pre.concat(egTasksBase(n-pre.length,pre.map(t=>t.item)));}return egTasksBase(n,[]);}
+/* Fragen zum selben Text nebeneinander, damit Philip den Text nicht jedes Mal neu lesen muss */
+function storyOrder(ts){const key=t=>t.item&&t.item.story?t.item.story.text:"";const out=[],seen=new Set();ts.forEach(t=>{const k=key(t);if(!k){out.push(t);return;}if(seen.has(k))return;seen.add(k);ts.forEach(u=>{if(key(u)===k)out.push(u);});});return out;}
+function egTasksBase(n,skip){const st=id=>S.eg[id]||{ok:0,n:0,last:null};
   const weak=shuffle(EG.filter(g=>S.eg[g.id]&&st(g.id).last===false)),unseen=shuffle(EG.filter(g=>!S.eg[g.id])),learn=shuffle(EG.filter(g=>S.eg[g.id]&&st(g.id).last!==false&&st(g.id).ok<2)),rest=shuffle(EG.filter(g=>st(g.id).ok>=2&&st(g.id).last!==false));
-  return weak.concat(unseen,learn,rest).slice(0,n).map(g=>({subj:"g",kind:"mc",item:g,o:g.o,a:g.a}));}
+  return weak.concat(unseen,learn,rest).filter(g=>!skip.includes(g)).slice(0,n).map(g=>({subj:"g",kind:"mc",item:g,o:g.o,a:g.a}));}
 
 /* ---------- Deutsch ---------- */
 const DE=[];(function(){
@@ -787,7 +797,7 @@ const DE=[];(function(){
   (D.extra||[]).forEach(([cat,q,o,a,tip])=>DE.push({id:"x-"+cat+"-"+q+"-"+o[a],cat,kind:"q",q,o,a,tip}));
   /* Selbst eingepflegter Stoff aus dem Lernweg (familien-stoff.js) */
   ((window.INHALTE&&INHALTE.stoffDe)||[]).forEach(x=>{const id="s-"+x.id,cat="st:"+(x.bereich||"Neuer Stoff"),tip=x.tipp||"",st={set:x.set,test:x.test};
-    if(x.typ==="frage")DE.push({id,cat,kind:"q",q:x.frage,o:x.optionen,a:x.richtig,tip,st});
+    if(x.typ==="frage")DE.push({id,cat,kind:"q",q:x.frage,o:x.optionen,a:x.richtig,tip,st,story:x.story||null});
     else if(x.typ==="luecke"){const i=String(x.wort).indexOf(x.buchstaben);if(i>=0)DE.push({id,cat,kind:"gap",pre:x.wort.slice(0,i),post:x.wort.slice(i+x.buchstaben.length),w:x.wort,o:x.optionen,a:x.richtig,tip,st});}
     else if(x.typ==="fehlerwort")DE.push({id,cat,kind:"fehler",o:x.optionen,a:x.richtig,c:x.korrektur,tip:tip||"Richtig geschrieben: "+x.korrektur,st});
     else if(x.typ==="gross")DE.push({id,cat,kind:"gross",s:x.frage,o:x.optionen,a:x.richtig,tip:tip||"Nomen schreibt man groß. Probe: Kann man „der, die, das“ davorsetzen?",st});});
@@ -818,13 +828,13 @@ function bTask(b){const x=b.x,q=`<p class="small muted">${esc(b.cat)}</p><p clas
   return x.typ==="zahl"?{subj:"m",kind:"num",skill:"buch",id:b.id,item:b,L:0,q,raw:true,a:x.loesung,unit:x.einheit||"",expl:x.tipp||""}
     :{subj:"m",kind:"mc",skill:"buch",id:b.id,item:b,L:0,q,raw:true,o:x.optionen,a:x.richtig,expl:x.tipp||""};}
 function bUpdate(id,ok){S.bu=S.bu||{};const s=S.bu[id]||{ok:0,n:0};s.n++;if(ok)s.ok++;s.last=ok;s.d=today();S.bu[id]=s;}
-const ST_F={d:"deutsch",m:"mathe"},ST_NAME={d:"Deutschtest",m:"Mathetest"};
+const ST_F={d:"deutsch",m:"mathe",g:"englisch"},ST_NAME={d:"Deutschtest",m:"Mathetest",g:"Englischtest"},ST_SUBJ={d:"Deutsch",m:"Mathe",g:"Englisch"};
 /* Nächster anstehender Test je Fach (mehrere Lernpakete mit demselben Datum gehören zusammen) */
-function stTest(f){const t=today(),sets=((window.INHALTE&&INHALTE.stoff)||[]).filter(s=>s.fach===ST_F[f]&&s.test_date&&s.test_date>=t).sort((a,b)=>a.test_date<b.test_date?-1:1);
+function stTest(f){const t=today(),ea=s=>!!(s.data&&s.data.art==="aufgaben"),sets=((window.INHALTE&&INHALTE.stoff)||[]).filter(s=>s.fach===ST_F[f]&&(f!=="g"||ea(s))&&s.test_date&&s.test_date>=t).sort((a,b)=>a.test_date<b.test_date?-1:1);
   if(!sets.length)return null;const d=sets[0].test_date,ss=sets.filter(s=>s.test_date===d),ids=new Set(ss.map(s=>s.id));
-  const list=f==="d"?DE.filter(x=>x.st&&ids.has(x.st.set)):MB.filter(x=>ids.has(x.st.set));
+  const list=(f==="d"?DE:f==="g"?EG:MB).filter(x=>x.st&&ids.has(x.st.set));
   return list.length?{f,datum:d,titel:ss.map(s=>s.titel).join(" · "),list}:null;}
-const stState=(f,id)=>(f==="d"?S.de:(S.bu||{}))[id]||null;
+const stState=(f,id)=>(f==="d"?S.de:f==="g"?S.eg:(S.bu||{}))[id]||null;
 const stSafe=(f,x)=>{const s=stState(f,x.id);return !!s&&s.ok>=2&&s.last!==false;};
 function stDaysLeft(T){return Math.round((new Date(T.datum+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5);}
 function stWhen(T){const n=stDaysLeft(T);return n<=0?"heute":n===1?"morgen":"am "+["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"][new Date(T.datum+"T12:00:00").getDay()];}
@@ -832,12 +842,12 @@ function stWhen(T){const n=stDaysLeft(T);return n<=0?"heute":n===1?"morgen":"am 
 function stPick(f,n){const T=stTest(f);if(!T||n<=0)return [];const S0=x=>stState(f,x.id);
   const weak=shuffle(T.list.filter(x=>S0(x)&&S0(x).last===false)),fresh=shuffle(T.list.filter(x=>!S0(x))),learn=shuffle(T.list.filter(x=>S0(x)&&S0(x).last!==false&&!stSafe(f,x))),firm=shuffle(T.list.filter(x=>stSafe(f,x)));
   const pick=weak.concat(fresh,learn,firm).slice(0,n);
-  return pick.map(x=>f==="d"?{subj:"d",kind:"mc",item:x,o:x.o,a:x.a}:bTask(x));}
-function stTasks(f,n){return shuffle(stPick(f,n));}
+  return pick.map(x=>f==="d"?{subj:"d",kind:"mc",item:x,o:x.o,a:x.a}:f==="g"?{subj:"g",kind:"mc",item:x,o:x.o,a:x.a}:bTask(x));}
+function stTasks(f,n){return storyOrder(shuffle(stPick(f,n)));}
 function stCardHTML(f){const T=stTest(f);if(!T)return "";const N=T.list.length,ok=T.list.filter(x=>stSafe(f,x)).length,nw=T.list.filter(x=>!stState(f,x.id)).length;
   return `<section class="panel stack vt" aria-label="${ST_NAME[f]}"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>${ST_NAME[f]} ${stWhen(T)}</h2><span class="small muted">${new Date(T.datum+"T12:00:00").toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})}</span></div>
    <p class="small muted" style="margin:-6px 0 0">${esc(T.titel)}</p>
-   <p class="small" style="margin:0"><b>${ok} von ${N} Aufgaben sitzen schon</b>${nw?` · ${nw} hast du noch nicht geübt`:""}. Bis zum Test kommen sie in jedem ${f==="d"?"Deutsch":"Mathe"}-Satz dran.</p>
+   <p class="small" style="margin:0"><b>${ok} von ${N} Aufgaben sitzen schon</b>${nw?` · ${nw} hast du noch nicht geübt`:""}. Bis zum Test kommen sie in jedem ${ST_SUBJ[f]}-Satz dran.</p>
    <div class="bar"><i style="width:${Math.round(ok/N*100)}%"></i></div>
    <button class="btn big" data-act="start" data-type="${f}t">Testaufgaben üben</button></section>`;}
 
@@ -1130,7 +1140,7 @@ function logMistake(t,val,res){
 
 /* ---------- Ablauf ---------- */
 const UI={view:"home",lastKey:"",run:null,sceneView:null};
-const SUBJ={s:{n:"Wo ist Lobbi?",em:"🔍",c:"var(--eng)"},m:{n:"Mathe",em:"🔢",c:"var(--math)"},e:{n:"Englisch",em:"🇬🇧",c:"var(--eng)"},d:{n:"Deutsch",em:"✏️",c:"var(--deu)"},g:{n:"Grammatik",em:"💬",c:"var(--eng)"},k:{n:"Mathe-Kapitel",em:"📐",c:"var(--math)"}};
+const SUBJ={s:{n:"Wo ist Lobbi?",em:"🔍",c:"var(--eng)"},m:{n:"Mathe",em:"🔢",c:"var(--math)"},e:{n:"Englisch",em:"🇬🇧",c:"var(--eng)"},d:{n:"Deutsch",em:"✏️",c:"var(--deu)"},g:{n:"Grammatik & Lesen",em:"💬",c:"var(--eng)"},k:{n:"Mathe-Kapitel",em:"📐",c:"var(--math)"}};
 const PT=["0","15","30","40"];
 const PRAISE=["Super, danke!","Wow, du bist ein echtes Ass!","Volltreffer!","Guter Schlag!","Klasse!","Punkt für dich!","Stark gespielt!","Genau so!"];
 const PRAISE_EN=["Nice shot!","Great!","Well done!","Awesome!","Yes! Good job!"];
@@ -1152,6 +1162,7 @@ function setPlan(type){
   if(type==="vt")return [{s:"e",g:null}];
   if(type==="dt")return [{s:"d",g:null}];
   if(type==="mt")return [{s:"m",g:null}];
+  if(type==="gt")return [{s:"g",g:null}];
   if(type==="lobbi")return [{s:"s",g:null}];
   return [{s:type,g:null}];
 }
@@ -1160,10 +1171,11 @@ function setTasks(type,s){
   if(type==="vt")return vtTasks(12);
   if(type==="dt")return stTasks("d",12);
   if(type==="mt")return stTasks("m",10);
+  if(type==="gt")return stTasks("g",10);
   if(type==="lobbi")return sceneTasks(8);
-  if(type==="slam")return {m:()=>mTasks(8,"basis"),e:()=>enTasks(10),d:()=>deTasks(8),g:()=>egTasks(7),k:()=>mTasks(7,"kapitel")}[s]();
-  if(type==="mission")return {m:()=>mTasks(sz.m,"mix"),e:()=>shuffle(enTasks(sz.e-2).concat(egTasks(2))),d:()=>deTasks(sz.d)}[s]();
-  return {m:()=>mTasks(8,"mix"),e:()=>shuffle(enTasks(6).concat(egTasks(2))),d:()=>deTasks(8)}[s]();
+  if(type==="slam")return {m:()=>mTasks(8,"basis"),e:()=>enTasks(10),d:()=>storyOrder(deTasks(8)),g:()=>storyOrder(egTasks(7)),k:()=>mTasks(7,"kapitel")}[s]();
+  if(type==="mission")return {m:()=>mTasks(sz.m,"mix"),e:()=>storyOrder(eMix(sz.e)),d:()=>storyOrder(deTasks(sz.d))}[s]();
+  return {m:()=>mTasks(8,"mix"),e:()=>storyOrder(eMix(8)),d:()=>storyOrder(deTasks(8)),g:()=>storyOrder(egTasks(8))}[s]();
 }
 function startRun(type){
   const sets=setPlan(type);let tasks=[];
@@ -1178,7 +1190,7 @@ function pausedRun(){return S.paused&&S.paused.d===today()&&S.paused.run&&S.paus
 function introVoice(){const r=UI.run,t=cur();if(!t||!t.intro)return;const st=r.sets[t.set];if(st.g!=="e")return;const L=introLines(r,t.set).find(l=>l[0]==="guest");if(L)setTimeout(()=>speak(L[1],Math.max(.9,(S.pitch||1.6)-.6)),500);}
 function cur(){return UI.run&&UI.run.tasks[UI.run.i];}
 function hist(subj,ok){const t=today();const h=S.hist[t]||(S.hist[t]={m:[0,0],e:[0,0],d:[0,0]});h[subj][1]++;if(ok)h[subj][0]++;}
-function egSentence(g){return g.s.split("→").pop().replace("___",g.o[g.a]).trim();}
+function egSentence(g){return egGap(g)?g.s.split("→").pop().replace("___",g.o[g.a]).trim():g.o[g.a];}
 function answer(val,ev){
   const t=cur();if(!t||UI.answered)return;let res;
   if(t.subj==="m"){const ok=t.kind==="mc"?val===t.a:Number(val)===t.a;res=ok?"ok":"no";if(t.skill==="buch")bUpdate(t.id,ok);else mUpdate(t.skill,ok);}
@@ -1283,8 +1295,8 @@ function homeLines(){
   const greet=h<11?"Guten Morgen":h<17?"Hallo":"Guten Abend";
   if(n===COURT.length)return [`${greet}${nm}! Dein Clubplatz ist fertig!`,"Jetzt bauen wir zusammen einen Center Court mit Tribünen. Als Erstes kommt die linke Tribüne."];
   const L=["Wie war's in der Schule? Ich hab schon Fragen gesammelt!","Ich hab heute Aufschläge geübt. Hilfst du mir wieder?","Bereit für ein Match? Ich bin schon ganz hüpfig!"];
-  const stT=["d","m"].map(stTest).filter(T=>T&&stDaysLeft(T)<=3).sort((a,b)=>a.datum<b.datum?-1:1)[0];
-  if(stT&&!(vtActive()&&vtDaysLeft()<=stDaysLeft(stT))){const w=stWhen(stT);return [`${greet}${nm}! ${w==="morgen"?"Morgen":w==="heute"?"Heute":w.replace(/^am /,"Am ")} ist dein ${ST_NAME[stT.f]}. Üben wir zusammen?`,`Heute gibt's ${nextItem()} für deinen Platz. Bis zum Test kommen in jedem ${stT.f==="d"?"Deutsch":"Mathe"}-Satz vor allem deine Testaufgaben dran.`];}
+  const stT=["d","m","g"].map(stTest).filter(T=>T&&stDaysLeft(T)<=3).sort((a,b)=>a.datum<b.datum?-1:1)[0];
+  if(stT&&!(vtActive()&&vtDaysLeft()<=stDaysLeft(stT))){const w=stWhen(stT);return [`${greet}${nm}! ${w==="morgen"?"Morgen":w==="heute"?"Heute":w.replace(/^am /,"Am ")} ist dein ${ST_NAME[stT.f]}. Üben wir zusammen?`,`Heute gibt's ${nextItem()} für deinen Platz. Bis zum Test kommen in jedem ${ST_SUBJ[stT.f]}-Satz vor allem deine Testaufgaben dran.`];}
   if(vtActive())return [`${greet}${nm}! ${vtWhen()==="morgen"?"Morgen":vtWhen().replace(/^am /,"Am ")} ist dein Vokabeltest. Üben wir zusammen?`,`Heute gibt's ${nextItem()} für deinen Platz. Im Englisch-Satz kommen bis zum Test vor allem deine Testwörter dran.`];
   return [`${greet}${nm}! ${L[new Date().getDate()%L.length]}`,`Heute gibt's ${nextItem()} für deinen Platz. Kurzes Training oder großes Grand-Slam-Match?`];
 }
@@ -1480,6 +1492,7 @@ function vHome(){
    ${vtCardHTML()}
    ${stCardHTML("d")}
    ${stCardHTML("m")}
+   ${stCardHTML("g")}
    <p class="small muted" style="text-align:center;margin-top:-4px">${done?"Heute schon gespielt. Jedes weitere Match bringt trotzdem Bälle.":"Beide Matches bringen heute ein neues Teil für deinen Platz."}</p>
    ${cupsHTML()}
    ${quizHTML()}
@@ -1510,7 +1523,7 @@ function introLines(r,i){
 }
 function scoreHTML(t){
   const r=UI.run,st=r.sets[t.set],s=SUBJ[st.s],sc=r.score[t.set];
-  const lbl=r.type==="slam"?`SATZ ${t.set+1}/5 · ${r.tour.short.toUpperCase()}`:r.type==="mission"?`SATZ ${t.set+1}/3`:r.type==="vt"?"VOKABELTEST":r.type==="dt"?"DEUTSCHTEST":r.type==="mt"?"MATHETEST":r.type==="lobbi"?"WO IST LOBBI?":"TRAINING";
+  const lbl=r.type==="slam"?`SATZ ${t.set+1}/5 · ${r.tour.short.toUpperCase()}`:r.type==="mission"?`SATZ ${t.set+1}/3`:r.type==="vt"?"VOKABELTEST":r.type==="dt"?"DEUTSCHTEST":r.type==="mt"?"MATHETEST":r.type==="gt"?"ENGLISCHTEST":r.type==="lobbi"?"WO IST LOBBI?":"TRAINING";
   return `<div class="score" aria-label="Spielstand"><div class="set"><span class="lbl2">${esc(lbl)}</span><span class="val" style="font-size:1rem">${s.n}</span></div>
    <div><span class="lbl2">PUNKTE</span><span class="val pt">${PT[sc.p]}</span></div><div id="games"><span class="lbl2">SPIELE</span><span class="val">${sc.g}</span></div>
    ${r.rally>=3?`<div><span class="lbl2">SERIE</span><span class="val">${r.rally}</span></div>`:""}</div>`;
@@ -1544,9 +1557,9 @@ function vTask(){
 }
 function taskPrompt(t){
   if(t.subj==="e")return t.kind==="mc"?"Wie heißt das auf Englisch? Tipp die richtige Antwort an.":"Wie schreibt man das auf Englisch? Ich hab's vergessen.";
-  if(t.subj==="g")return "Welches Wort passt in die Lücke? Ich bin mir nicht sicher.";
+  if(t.subj==="g")return t.item.story?"Lies den Text. Weißt du die Antwort?":egGap(t.item)?"Welches Wort passt in die Lücke? Ich bin mir nicht sicher.":"Weißt du die Antwort? Ich bin mir nicht sicher.";
   if(t.subj==="s")return "Wo bin ich? Schreib es auf Englisch!";
-  if(t.subj==="d"){const d=t.item;if(d.kind==="q")return {zeitform:"Welche Zeitform ist das? Die verwechsle ich immer.",steigerung:"Wie geht das weiter? Hilf mir!",satzglied:"Satzglieder! Weißt du die Antwort?",satzzeichen:"Welches Zeichen gehört ans Ende?",rede:"Wo kommen bei der wörtlichen Rede die Zeichen hin?",pronomen:"Welches Wort passt in die Lücke?"}[d.cat]||"Weißt du die Antwort?";
+  if(t.subj==="d"){const d=t.item;if(d.story)return "Lies den Text. Weißt du die Antwort?";if(d.kind==="q")return {zeitform:"Welche Zeitform ist das? Die verwechsle ich immer.",steigerung:"Wie geht das weiter? Hilf mir!",satzglied:"Satzglieder! Weißt du die Antwort?",satzzeichen:"Welches Zeichen gehört ans Ende?",rede:"Wo kommen bei der wörtlichen Rede die Zeichen hin?",pronomen:"Welches Wort passt in die Lücke?"}[d.cat]||"Weißt du die Antwort?";
     return {gap:"Welche Buchstaben fehlen da?",gross:"Welches Wort muss man großschreiben?",wortart:"Welche Wortart ist das?",fehler:"Ein Wort ist falsch geschrieben. Findest du es?"}[d.kind];}
   if(t.skill==="buch")return t.kind==="mc"?"Das ist aus deinem Mathebuch. Was stimmt?":"Das ist aus deinem Mathebuch. Rechnest du mit?";
   return {plus:"Rechnest du das für mich im Kopf?",minus:"Rechnest du das für mich im Kopf?",mal:"Einmaleins! Weißt du es?",geteilt:"Wie oft passt das rein? Ich komm nicht drauf.",begriffe:"Wie heißt die markierte Zahl? Ich hab's vergessen.",ueberschlag:"Erst runden, dann rechnen. Hilfst du mir?",luecke:"Welche Zahl fehlt da? Ich seh nur ein Fragezeichen.",mauer:"Welche Zahl kommt oben auf die Mauer?",probe:"Stimmt die Rechnung? Mach mal die Probe!",schriftlich:"Schriftlich rechnen kannst du besser als ich!",text:"Lies genau! Was kommt raus?",worte:"Was soll ich da rechnen? Lies ganz genau!",geschickt:"Geht das auch schlau? Rechne geschickt!",klammer:"Was rechnet man hier zuerst?",groessen:"Rechnest du das für mich um?",zeit:"Wie lange dauert das? Ich hab keine Uhr.",schriftmal:"Schriftlich malnehmen kannst du besser als ich!",gtext:"Lies genau! Was kommt raus?",zerlegen:"Zerlegen macht es leichter. Wie geht das?",maltab:"Was fehlt in der Tabelle?",malmauer:"Eine Mauer mit Mal! Welche Zahl fehlt?",vorteil:"Welche Zahlen passen gut zusammen?",ausmult:"Erst ausmultiplizieren, dann ist es leicht!",ausklammern:"Welche Zahl kann ich ausklammern?",vorrang:"Punkt vor Strich, oder? Hilf mir!",faktor:"Was passiert mit dem Produkt?",sach5:"Lies genau! Was kommt raus?"}[t.skill];
@@ -1573,15 +1586,19 @@ function taskBody(t,A){
       (hint?`<p class="small muted" style="text-align:center">Das ist ${esc(O.nom)}.</p>`:`<button class="btn ghost" data-act="schint" style="margin-top:8px">🔍 Was ist das für ein Ding?</button>`);}
   if(t.subj==="g"){const g=t.item,parts=g.s.split("___"),gap=`<span class="gap">${A?esc(g.o[g.a]):"?"}</span>`;
     const short=g.o.length<=3&&g.o.every(x=>x.length<=10);
-    return `<p class="small muted">Welches Wort passt?</p><p class="q" style="font-size:1.35rem">${esc(parts[0])}${gap}${esc(parts.slice(1).join("___"))}</p>`+optsHTML(g.o,g.a,A,short?g.o.length:false);}
+    if(!egGap(g))return storyHTML(g.story,"en")+`<p class="q" lang="en" style="font-size:1.25rem">${esc(g.s)}</p>`+optsHTML(g.o,g.a,A,short?g.o.length:false);
+    return storyHTML(g.story,"en")+`<p class="small muted">Welches Wort passt?</p><p class="q" style="font-size:1.35rem">${esc(parts[0])}${gap}${esc(parts.slice(1).join("___"))}</p>`+optsHTML(g.o,g.a,A,short?g.o.length:false);}
   const d=t.item;let q="";
   if(d.kind==="gap")q=`<p class="q big" style="font-size:2.2rem">${esc(d.pre)}<span class="gap">${A?esc(d.o[d.a]):"?"}</span>${esc(d.post)}</p>`;
   else if(d.kind==="gross")q=`<p class="q" style="font-size:1.35rem">${esc(d.s)}</p>`;
   else if(d.kind==="wortart")q=`<p class="q big">${esc(d.w)}</p>`;
-  else if(d.kind==="q")q=`<p class="q" style="font-size:1.3rem">${esc(d.q)}</p>`;
+  else if(d.kind==="q")q=storyHTML(d.story,"de")+`<p class="q" style="font-size:1.3rem">${esc(d.q)}</p>`;
   else q=`<p class="small muted">Tipp das falsch geschriebene Wort an.</p>`;
   return q+optsHTML(d.o,d.a,A,d.kind==="gap"||d.cat==="satzzeichen"?3:false);
 }
+/* Lesetext über der Frage (Geschichten aus dem Lernweg) */
+function storyHTML(st,lang){if(!st||!st.text)return "";
+  return `<div class="story" lang="${lang}">${st.titel?`<b>${esc(st.titel)}</b>`:""}${st.text.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join("")}${lang==="en"?`<button class="speak" data-act="speak" data-t="${esc(st.text.replace(/\n+/g," "))}">🔊 Vorlesen</button>`:""}</div>`;}
 /* Ace erklärt */
 function feedback(t,A){
   const ok=A.res==="ok";let head="",body="";
@@ -1596,7 +1613,7 @@ function feedback(t,A){
     if(c.prepRes==="no")body+=`<br><b>${c.gotPrep?`Nicht ${esc(c.gotPrep)} (${esc(SC_PREP[c.gotPrep].de)}) – `:""}Lobbi ist ${esc(SC_PREP[t.sc.prep].de.toUpperCase())} ${esc(O.de)}: ${esc(t.sc.prep)}.</b>`;
     if(c.objRes!=="ok")body+=`<br>Das ist ${esc(O.nom)}: <b>${esc(O.en[0])}</b>.${ow&&ow.ex?` 💡 ${esc(ow.ex[2])}`:""}`;
     body+=`<br><button class="speak" data-act="speak" data-t="${esc(full)}">🔊 Satz</button>`;}
-  else if(t.subj==="g"){const g=t.item,full=egSentence(g);head=ok?"Richtig!":`Richtig ist: ${esc(g.o[g.a])}`;body=`<span lang="en">${esc(full)}</span><br>${esc(g.tip)}<br><button class="speak" data-act="speak" data-t="${esc(full)}">🔊 Anhören</button>`;}
+  else if(t.subj==="g"){const g=t.item,full=egSentence(g);head=ok?"Richtig!":`Richtig ist: ${esc(g.o[g.a])}`;body=(egGap(g)?`<span lang="en">${esc(full)}</span><br>`:"")+`${esc(g.tip)}<br><button class="speak" data-act="speak" data-t="${esc(full)}">🔊 Anhören</button>`;}
   else{const d=t.item;head=ok?"Richtig!":(d.kind==="gap"?`Richtig: ${esc(d.w)}`:d.kind==="fehler"?`Richtig wäre: ${esc(d.c)}`:`Richtig: ${esc(d.o[d.a])}`);body=esc(d.tip||"");}
   return `<div role="status">${lineHTML("ace",`<span class="who">${esc(AN())}</span><b class="big">${head}</b>${body?`<span class="ex">${body}</span>`:""}`,{html:true,res:ok?"ok":A.res==="near"?"near":"no"})}</div>`;
 }
@@ -1604,7 +1621,7 @@ function vDone(){
   const r=UI.run,res=r.res.filter(Boolean),ok=res.filter(x=>x!=="no").length;const ni=UI.done.newItem;
   const isS=r.type==="slam",isM=r.type==="mission"||isS,T=r.tour;const games=r.score.reduce((a,s)=>a+s.g,0);
   const piece=ni>=0?(ni===COURT.length?`Dein Clubplatz ist fertig, jetzt kommt der Center Court! Neu: ${pieceName(ni)}.`:`Neu auf deinem Platz: ${pieceName(ni)}!`):"";
-  const l1=r.type==="vt"?"Gut geübt für den Vokabeltest!":r.type==="dt"||r.type==="mt"?`Gut geübt für deinen ${ST_NAME[r.type[0]]}!`:r.type==="lobbi"?"Du hast Lobbi überall gefunden!":isS&&r.title?`Pokal gewonnen! Du hast ${T.bei} gewonnen!`:ni>=0?`Juhu! ${piece}`:isM?"Match nochmal gewonnen! Du bist echt fleißig!":"Training geschafft! Weiter so!";
+  const l1=r.type==="vt"?"Gut geübt für den Vokabeltest!":r.type==="dt"||r.type==="mt"||r.type==="gt"?`Gut geübt für deinen ${ST_NAME[r.type[0]]}!`:r.type==="lobbi"?"Du hast Lobbi überall gefunden!":isS&&r.title?`Pokal gewonnen! Du hast ${T.bei} gewonnen!`:ni>=0?`Juhu! ${piece}`:isM?"Match nochmal gewonnen! Du bist echt fleißig!":"Training geschafft! Weiter so!";
   const l2=r.type==="vt"&&VT?`${ok} von ${res.length} richtig. Von deinen ${VT.ws.length} Testwörtern sitzen jetzt ${vtSafe().length}${vtSafe().length>(r.vt0||0)?` – ${vtSafe().length-(r.vt0||0)} mehr als vor dieser Runde`:""}.`:isM?`${isS?"Grand-Slam-Sieg":"Match gewonnen"}! ${games} ${games===1?"Spiel":"Spiele"}, ${ok} von ${res.length} Bällen richtig zurückgespielt.${isS&&r.title&&piece?" "+piece:""}`:`${ok} von ${res.length} richtig. Gutes Training!`;
   const rows=r.sets.map((st,i)=>{const sc=r.score[i],s=SUBJ[st.s];return `<tr><td>${s.em} ${s.n}</td><td class="g">${sc.g}</td><td>${sc.ok}/${sc.n}</td></tr>`;}).join("");
   return `${sceneHTML(ni,isS?T:null)}
