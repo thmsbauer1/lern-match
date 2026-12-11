@@ -19,3 +19,10 @@ Tägliches Lern-Match mit Mathe, Englisch-Vokabeln und Deutsch-Rechtschreibung f
 - `tiebreak.fokus` in `inhalte.js` begrenzt die Prüfung auf bestimmte Fehlerarten (z. B. `["gross","doppel"]`), sobald das Fehlerprofil steht.
 - Die Texte, gefundenen Fehler und die häufigsten Fehlerarten stehen im Wochenbericht im Eltern-Tab.
 - `familie-sync.js` hat dafür die neue Funktion `fn()` bekommen. In den anderen Repos kann die Datei bei Gelegenheit nachgezogen werden.
+
+## Selbst eingepflegter Stoff (aus dem Lernweg)
+
+- Im Lernweg (Bereich „Stoff“) fotografieren Thomas oder Nadine eine Buch- oder Heftseite. Die Edge Function `lernstoff-foto` (Quelle in `supabase/functions/lernstoff-foto/`) macht daraus einen Vorschlag, den sie prüfen und ändern, bevor er gespeichert wird (Tabelle `learn_sets`).
+- `familien-stoff.js` lädt den Stoff zusätzlich zu `inhalte.js`. Der letzte Stand liegt im Browser (`lm-stoff`), damit die App auch offline startet. Nach der Anmeldung holt die App den neuesten Stand und lädt sich neu, sobald Philip auf der Startseite ist.
+- Jede Aufgabe hat eine feste Kennung (`s-…`), der Lernstand hängt nicht an der Position. Deutsch läuft im Deutsch-Satz mit, Englisch als eigene Unit, Mathe-Aufgaben aus dem Buch zählen unter `S.bu` (nicht bei den Stufen).
+- Mit Testtermin: Bis zum Test kommt der Stoff in jedem Satz des Fachs bevorzugt dran (Deutsch 60 %, am Vortag 80 %; Mathe 50 % bzw. 70 %), dazu eine Karte „Deutschtest/Mathetest … – Testaufgaben üben“. Englisch nutzt den gewohnten Vokabeltest; der nächste anstehende Test gewinnt, egal ob aus `inhalte.js` oder aus dem Lernweg.

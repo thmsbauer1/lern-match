@@ -355,6 +355,7 @@ textarea.inp.tb-text{min-height:190px;font-size:1.1rem;font-weight:600;line-heig
 
 <script src="inhalte.js"></script>
 <script src="familie-sync.js"></script>
+<script src="familien-stoff.js"></script>
 <script>
 "use strict";
 /* ---------- Grundlagen ---------- */
@@ -374,7 +375,7 @@ const KEY="lern-match-v1",OLD_KEY="fennek-lernoase-v1";let memStore=null,storeOk
 function load(){try{const t=localStorage.getItem(KEY);return t?JSON.parse(t):null;}catch(e){storeOk=false;return memStore;}}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){storeOk=false;memStore=JSON.parse(JSON.stringify(S));}}
 function save(){S.savedAt=Date.now();saveLocal();SYNC.later();}
-function blank(){return {v:1,name:"",aceName:"Ace",lobName:"Lobbi",sound:true,pitch:1.6,voice:"",newPerDay:5,len:"normal",balls:0,missions:{},days:{},m:{},en:{},de:{},hist:{},quiz:{},qn:0,eg:{},titles:{},slams:{},gsN:0,gsTotal:0,mk:2,enUnit:null,paused:null,tb:{},tbRun:null,tbDraft:null,setupDone:false,imported:false,enMig:1};}
+function blank(){return {v:1,bu:{},name:"",aceName:"Ace",lobName:"Lobbi",sound:true,pitch:1.6,voice:"",newPerDay:5,len:"normal",balls:0,missions:{},days:{},m:{},en:{},de:{},hist:{},quiz:{},qn:0,eg:{},titles:{},slams:{},gsN:0,gsTotal:0,mk:2,enUnit:null,paused:null,tb:{},tbRun:null,tbDraft:null,setupDone:false,imported:false,enMig:1};}
 /* Einmalige Umstellung (Nov. 2026): Unit 2 war vorher nur geschätzt, jetzt steht die echte Wortliste aus dem Buch drin.
    Der Lernstand der alten Unit-2-Wörter wird auf dieselben Wörter in der neuen Liste übertragen (alte Nummer -> neue ID),
    Wörter, die nicht im Buch stehen, fallen weg. Läuft für jeden Stand genau einmal (Merker enMig). */
@@ -410,6 +411,8 @@ const SYNC={ready:false,busy:false,t:null,last:null,err:null,
       if(r&&r.data&&(r.data.savedAt||0)>(S.savedAt||0)){S=Object.assign(blank(),migrate(r.data));saveLocal();if(UI.view!=="task")render();}
       else if(S.setupDone)await F.push(APP_ID,S);
       this.ready=true;this.err=null;this.last=new Date();F.flush();
+      /* Neuer Stoff aus dem Lernweg? Dann neu laden – während einer Runde erst, wenn Philip wieder auf der Startseite ist. */
+      if(window.STOFF)STOFF.refresh().then(ch=>{if(!ch)return;if(UI.view!=="home")UI.stoffNeu=true;else location.reload();}).catch(()=>{});
     }catch(e){this.err=netErr(e);}
     finally{this.busy=false;if(UI.view==="eltern")render();}},
   later(){if(!this.ready||!this.fs())return;clearTimeout(this.t);this.t=setTimeout(()=>this.now(),4000);},
@@ -603,7 +606,7 @@ function speakSeq(list,pitch){try{if(!("speechSynthesis" in window))return;speec
 /* Beispielsätze und Merkhilfen (INHALTE.vokabelSaetze): [deutscher Satz, englischer Satz, Merkhilfe], *Wort* wird fett */
 const VSATZ=(window.INHALTE&&INHALTE.vokabelSaetze)||{};
 const satzHTML=s=>esc(s).replace(/\*(.+?)\*/g,"<b>$1</b>");
-const WORDS=[];(window.INHALTE&&INHALTE.englisch||[]).forEach((u,ui)=>u.woerter.forEach((w,wi)=>WORDS.push({id:"u"+ui+"-"+wi,u:ui,unit:u.unit,de:w[0],en:w[1],note:w[2]||"",ex:VSATZ[w[1][0]]||null})));
+const WORDS=[];(window.INHALTE&&INHALTE.englisch||[]).forEach((u,ui)=>u.woerter.forEach((w,wi)=>WORDS.push({id:u.ids?"s-"+u.ids[wi]:"u"+ui+"-"+wi,u:ui,unit:u.unit,de:w[0],en:w[1],note:w[2]||"",ex:VSATZ[w[1][0]]||null})));
 const BOX_DAYS=[0,1,2,4,7,14];
 function norm(s){return String(s).toLowerCase().replace(/[’‘`´]/g,"'").replace(/[.,!?;:"]/g,"").replace(/\s+/g," ").trim();}
 function core(s){s=norm(s);if(s.split(" ").length>1)s=s.replace(/^(to|the|a|an) /,"");return s;}
@@ -782,19 +785,61 @@ const DE=[];(function(){
   (D.wortart||[]).forEach(([w,a])=>{const o=["Nomen","Verb","Adjektiv"];DE.push({id:"wa-"+w,cat:"wortart",kind:"wortart",w,o,a:o.indexOf(a),tip:{Nomen:"Nomen sind Namen für Dinge, Lebewesen oder Gefühle. Man kann der, die, das davorsetzen.",Verb:"Verben sagen, was jemand tut. Man kann sie beugen: ich laufe, du läufst.",Adjektiv:"Adjektive sagen, wie etwas ist. Man kann sie steigern: schnell, schneller."}[a]});});
   (D.fehler||[]).forEach(([o,a,c])=>DE.push({id:"fe-"+a,cat:"fehler",kind:"fehler",o,a:o.indexOf(a),c,tip:"Richtig geschrieben: "+c}));
   (D.extra||[]).forEach(([cat,q,o,a,tip])=>DE.push({id:"x-"+cat+"-"+q+"-"+o[a],cat,kind:"q",q,o,a,tip}));
+  /* Selbst eingepflegter Stoff aus dem Lernweg (familien-stoff.js) */
+  ((window.INHALTE&&INHALTE.stoffDe)||[]).forEach(x=>{const id="s-"+x.id,cat="st:"+(x.bereich||"Neuer Stoff"),tip=x.tipp||"",st={set:x.set,test:x.test};
+    if(x.typ==="frage")DE.push({id,cat,kind:"q",q:x.frage,o:x.optionen,a:x.richtig,tip,st});
+    else if(x.typ==="luecke"){const i=String(x.wort).indexOf(x.buchstaben);if(i>=0)DE.push({id,cat,kind:"gap",pre:x.wort.slice(0,i),post:x.wort.slice(i+x.buchstaben.length),w:x.wort,o:x.optionen,a:x.richtig,tip,st});}
+    else if(x.typ==="fehlerwort")DE.push({id,cat,kind:"fehler",o:x.optionen,a:x.richtig,c:x.korrektur,tip:tip||"Richtig geschrieben: "+x.korrektur,st});
+    else if(x.typ==="gross")DE.push({id,cat,kind:"gross",s:x.frage,o:x.optionen,a:x.richtig,tip:tip||"Nomen schreibt man groß. Probe: Kann man „der, die, das“ davorsetzen?",st});});
 })();
 const DE_CAT={s:"s, ss oder ß",i:"i oder ie",doppel:"Doppelte Mitlaute",ck:"k oder ck",tz:"z oder tz",gross:"Groß und klein",wortart:"Wortarten",fehler:"Fehlerwörter",zeitform:"Zeitformen",steigerung:"Steigern und vergleichen",satzglied:"Subjekt und Prädikat",satzzeichen:"Satzzeichen",rede:"Wörtliche Rede",pronomen:"Pronomen"};
+DE.forEach(d=>{if(d.cat.startsWith("st:"))DE_CAT[d.cat]=d.cat.slice(3);});
 function deTasks(n){
+  /* Steht ein Deutschtest an, kommt bis dahin gut die Hälfte (am Vortag 80 %) aus dem Teststoff. Nur Teststoff gibt's unter „Testaufgaben üben“. */
+  const T=stTest("d");if(T){const pre=stPick("d",Math.ceil(n*(stDaysLeft(T)<=1?.8:.6)));return shuffle(pre.concat(deTasksBase(n-pre.length,pre.map(t=>t.item))));}
+  return deTasksBase(n,[]);
+}
+function deTasksBase(n,skip){
   const st=id=>S.de[id]||{ok:0,n:0,last:null};
   const weak=shuffle(DE.filter(d=>{const s=st(d.id);return s.n>0&&s.last===false;}));
   const unseen=shuffle(DE.filter(d=>!S.de[d.id]));
   const learning=shuffle(DE.filter(d=>{const s=st(d.id);return s.n>0&&s.last!==false&&s.ok<2;}));
   const rest=shuffle(DE.filter(d=>st(d.id).ok>=2&&st(d.id).last!==false));
   const out=[],seenCat={};
-  for(const pool of [weak,unseen,learning,rest])for(const d of pool){if(out.length>=n)break;if(out.includes(d))continue;if((seenCat[d.cat]||0)>=2&&pool!==weak)continue;out.push(d);seenCat[d.cat]=(seenCat[d.cat]||0)+1;}
-  for(const d of shuffle(DE)){if(out.length>=n)break;if(!out.includes(d))out.push(d);}
+  for(const pool of [weak,unseen,learning,rest])for(const d of pool){if(out.length>=n)break;if(out.includes(d)||skip.includes(d))continue;if((seenCat[d.cat]||0)>=2&&pool!==weak)continue;out.push(d);seenCat[d.cat]=(seenCat[d.cat]||0)+1;}
+  for(const d of shuffle(DE)){if(out.length>=n)break;if(!out.includes(d)&&!skip.includes(d))out.push(d);}
   return out.map(d=>({subj:"d",kind:"mc",item:d,o:d.o,a:d.a}));
 }
+
+/* ---------- Selbst eingepflegter Stoff: Mathe-Aufgaben aus dem Buch und Tests (Deutsch, Mathe) ----------
+   Kommt aus dem Lernweg (familien-stoff.js). Mathe-Aufgaben haben feste Lösungen und zählen unter S.bu statt bei den Stufen. */
+const MB=((window.INHALTE&&INHALTE.stoffMa)||[]).filter(x=>x.typ==="zahl"||(x.typ==="frage"&&Array.isArray(x.optionen))).map(x=>({id:"s-"+x.id,x,cat:x.bereich||"Aus dem Buch",st:{set:x.set,test:x.test}}));
+function bTask(b){const x=b.x,q=`<p class="small muted">${esc(b.cat)}</p><p class="q">${esc(x.frage).replace(/\n/g,"<br>")}</p>`;
+  return x.typ==="zahl"?{subj:"m",kind:"num",skill:"buch",id:b.id,item:b,L:0,q,raw:true,a:x.loesung,unit:x.einheit||"",expl:x.tipp||""}
+    :{subj:"m",kind:"mc",skill:"buch",id:b.id,item:b,L:0,q,raw:true,o:x.optionen,a:x.richtig,expl:x.tipp||""};}
+function bUpdate(id,ok){S.bu=S.bu||{};const s=S.bu[id]||{ok:0,n:0};s.n++;if(ok)s.ok++;s.last=ok;s.d=today();S.bu[id]=s;}
+const ST_F={d:"deutsch",m:"mathe"},ST_NAME={d:"Deutschtest",m:"Mathetest"};
+/* Nächster anstehender Test je Fach (mehrere Lernpakete mit demselben Datum gehören zusammen) */
+function stTest(f){const t=today(),sets=((window.INHALTE&&INHALTE.stoff)||[]).filter(s=>s.fach===ST_F[f]&&s.test_date&&s.test_date>=t).sort((a,b)=>a.test_date<b.test_date?-1:1);
+  if(!sets.length)return null;const d=sets[0].test_date,ss=sets.filter(s=>s.test_date===d),ids=new Set(ss.map(s=>s.id));
+  const list=f==="d"?DE.filter(x=>x.st&&ids.has(x.st.set)):MB.filter(x=>ids.has(x.st.set));
+  return list.length?{f,datum:d,titel:ss.map(s=>s.titel).join(" · "),list}:null;}
+const stState=(f,id)=>(f==="d"?S.de:(S.bu||{}))[id]||null;
+const stSafe=(f,x)=>{const s=stState(f,x.id);return !!s&&s.ok>=2&&s.last!==false;};
+function stDaysLeft(T){return Math.round((new Date(T.datum+"T12:00:00")-new Date(today()+"T12:00:00"))/864e5);}
+function stWhen(T){const n=stDaysLeft(T);return n<=0?"heute":n===1?"morgen":"am "+["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"][new Date(T.datum+"T12:00:00").getDay()];}
+/* Zuerst zuletzt falsche, dann neue, dann noch nicht sichere, zuletzt sichere zum Festigen */
+function stPick(f,n){const T=stTest(f);if(!T||n<=0)return [];const S0=x=>stState(f,x.id);
+  const weak=shuffle(T.list.filter(x=>S0(x)&&S0(x).last===false)),fresh=shuffle(T.list.filter(x=>!S0(x))),learn=shuffle(T.list.filter(x=>S0(x)&&S0(x).last!==false&&!stSafe(f,x))),firm=shuffle(T.list.filter(x=>stSafe(f,x)));
+  const pick=weak.concat(fresh,learn,firm).slice(0,n);
+  return pick.map(x=>f==="d"?{subj:"d",kind:"mc",item:x,o:x.o,a:x.a}:bTask(x));}
+function stTasks(f,n){return shuffle(stPick(f,n));}
+function stCardHTML(f){const T=stTest(f);if(!T)return "";const N=T.list.length,ok=T.list.filter(x=>stSafe(f,x)).length,nw=T.list.filter(x=>!stState(f,x.id)).length;
+  return `<section class="panel stack vt" aria-label="${ST_NAME[f]}"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>${ST_NAME[f]} ${stWhen(T)}</h2><span class="small muted">${new Date(T.datum+"T12:00:00").toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})}</span></div>
+   <p class="small muted" style="margin:-6px 0 0">${esc(T.titel)}</p>
+   <p class="small" style="margin:0"><b>${ok} von ${N} Aufgaben sitzen schon</b>${nw?` · ${nw} hast du noch nicht geübt`:""}. Bis zum Test kommen sie in jedem ${f==="d"?"Deutsch":"Mathe"}-Satz dran.</p>
+   <div class="bar"><i style="width:${Math.round(ok/N*100)}%"></i></div>
+   <button class="btn big" data-act="start" data-type="${f}t">Testaufgaben üben</button></section>`;}
 
 /* ---------- Mathe: Aufgaben-Generatoren ---------- */
 const SKILLS={plus:"Plus im Kopf",minus:"Minus im Kopf",mal:"Mal rechnen",geteilt:"Geteilt rechnen",begriffe:"Fachbegriffe",ueberschlag:"Überschlagen",luecke:"Fehlende Zahl",mauer:"Zahlenmauer",probe:"Probe",schriftlich:"Schriftlich rechnen",text:"Textaufgaben",worte:"Aufgaben mit Worten",geschickt:"Geschickt rechnen",klammer:"Klammern und Punkt vor Strich",groessen:"Größen umrechnen",zeit:"Zeitspannen",schriftmal:"Schriftlich malnehmen",gtext:"Sachaufgaben mit Größen",zerlegen:"Teilaufgaben",maltab:"Mal-Tabelle",malmauer:"Mal-Mauer",vorteil:"Vorteilhaft multiplizieren",ausmult:"Ausmultiplizieren",ausklammern:"Ausklammern",vorrang:"Vorrangregeln",faktor:"Faktoren verändern",sach5:"Sachaufgaben Mal/Geteilt"};
@@ -1002,6 +1047,13 @@ const KAP={2:{short:"2 · Plus und Minus",n:"Kapitel 2: Addieren und Subtrahiere
   3:{short:"3 · Größen",n:"Kapitel 3: Mit Größen rechnen",s:["groessen","zeit","gtext","groessen"]},
   5:{short:"5 · Mal und Geteilt",n:"Kapitel 5: Multiplizieren und Dividieren",s:["begriffe","zerlegen","probe","maltab","malmauer","vorteil","faktor","klammer","vorrang","ausmult","ausklammern","sach5","worte","zerlegen","klammer","ausklammern","sach5"]}};
 function mTasks(n,mode){
+  /* Mathetest steht an: bis dahin etwa die Hälfte aus dem Teststoff. Sonst im gemischten Training 1–2 Buchaufgaben, solange es neue oder falsche gibt. */
+  const T=stTest("m");if(T){const pre=stPick("m",Math.ceil(n*(stDaysLeft(T)<=1?.7:.5)));return shuffle(pre.concat(mTasksGen(n-pre.length,mode)));}
+  if(mode==="mix"&&MB.length){const B=S.bu||{},open=shuffle(MB.filter(b=>!B[b.id]||B[b.id].last===false||B[b.id].ok<2)).slice(0,n>=8?2:1);if(open.length)return shuffle(open.map(bTask).concat(mTasksGen(n-open.length,mode)));}
+  return mTasksGen(n,mode);
+}
+function mTasksGen(n,mode){
+  if(n<=0)return [];
   const acc=k=>{const s=S.m[k];return s&&s.n?s.ok/s.n:.6;};
   const ks=(KAP[S.mk]||KAP[2]).s;let chosen,pool;
   if(mode==="kapitel"){chosen=shuffle([...new Set(ks)]).slice(0,Math.min(n,4));pool=ks;}
@@ -1066,7 +1118,7 @@ function logMistake(t,val,res){
   if(!window.FamilieSync)return;
   try{
     const typ=mistake(t,val);let v;
-    if(t.subj==="m")v={f:"m",b:t.skill,st:t.L,aufgabe:plainQ(t),eingabe:t.kind==="mc"?t.o[val]:String(val),richtig:t.kind==="mc"?t.o[t.a]:t.a};
+    if(t.subj==="m")v={f:"m",b:t.skill,st:t.L,aufgabe:plainQ(t),eingabe:t.kind==="mc"?t.o[val]:String(val),richtig:t.kind==="mc"?t.o[t.a]:t.a,...(t.skill==="buch"?{id:t.id}:{})};
     else if(t.subj==="e")v={f:"e",b:"vokabel",id:t.w.id,aufgabe:t.w.de,eingabe:t.kind==="mc"?t.o[val]:String(val),richtig:t.w.en[0],fast:res==="near"};
     else if(t.subj==="s")v={f:"e",b:"szene",id:t.sc.id,aufgabe:"Wo ist Lobbi? ("+scDe(t.sc)+")",eingabe:String(val),richtig:scSentence(t.sc),fast:res==="near"};
     else if(t.subj==="g")v={f:"g",b:"grammatik",id:t.item.id,aufgabe:t.item.s,eingabe:t.item.o[val],richtig:t.item.o[t.item.a]};
@@ -1098,12 +1150,16 @@ function setPlan(type){
   if(type==="mission")return [{s:"m",g:"m"},{s:"e",g:"e"},{s:"d",g:"d"}];
   if(type==="slam")return [{s:"m",g:"m"},{s:"e",g:"e"},{s:"d",g:"d"},{s:"g",g:"w"},{s:"k",g:"u"}];
   if(type==="vt")return [{s:"e",g:null}];
+  if(type==="dt")return [{s:"d",g:null}];
+  if(type==="mt")return [{s:"m",g:null}];
   if(type==="lobbi")return [{s:"s",g:null}];
   return [{s:type,g:null}];
 }
 function setTasks(type,s){
   const sz=sizes();
   if(type==="vt")return vtTasks(12);
+  if(type==="dt")return stTasks("d",12);
+  if(type==="mt")return stTasks("m",10);
   if(type==="lobbi")return sceneTasks(8);
   if(type==="slam")return {m:()=>mTasks(8,"basis"),e:()=>enTasks(10),d:()=>deTasks(8),g:()=>egTasks(7),k:()=>mTasks(7,"kapitel")}[s]();
   if(type==="mission")return {m:()=>mTasks(sz.m,"mix"),e:()=>shuffle(enTasks(sz.e-2).concat(egTasks(2))),d:()=>deTasks(sz.d)}[s]();
@@ -1125,7 +1181,7 @@ function hist(subj,ok){const t=today();const h=S.hist[t]||(S.hist[t]={m:[0,0],e:
 function egSentence(g){return g.s.split("→").pop().replace("___",g.o[g.a]).trim();}
 function answer(val,ev){
   const t=cur();if(!t||UI.answered)return;let res;
-  if(t.subj==="m"){const ok=t.kind==="mc"?val===t.a:Number(val)===t.a;res=ok?"ok":"no";mUpdate(t.skill,ok);}
+  if(t.subj==="m"){const ok=t.kind==="mc"?val===t.a:Number(val)===t.a;res=ok?"ok":"no";if(t.skill==="buch")bUpdate(t.id,ok);else mUpdate(t.skill,ok);}
   else if(t.subj==="e"){res=t.kind==="mc"?(val===t.a?"ok":"no"):checkEN(val,t.w);if(!t.again)enUpdate(t.w,res);
     if(res==="no"&&!UI.run.requeued[t.w.id]){UI.run.requeued[t.w.id]=1;const ins=UI.run.tasks.findIndex((x,i)=>i>UI.run.i&&x.intro);const copy=Object.assign({},enTask(t.w),{again:true,set:t.set});if(ins<0)UI.run.tasks.push(copy);else UI.run.tasks.splice(ins,0,copy);}}
   else if(t.subj==="s"){const c=sceneCheck(val,t.sc);res=c.res;t.chk=c;
@@ -1227,6 +1283,8 @@ function homeLines(){
   const greet=h<11?"Guten Morgen":h<17?"Hallo":"Guten Abend";
   if(n===COURT.length)return [`${greet}${nm}! Dein Clubplatz ist fertig!`,"Jetzt bauen wir zusammen einen Center Court mit Tribünen. Als Erstes kommt die linke Tribüne."];
   const L=["Wie war's in der Schule? Ich hab schon Fragen gesammelt!","Ich hab heute Aufschläge geübt. Hilfst du mir wieder?","Bereit für ein Match? Ich bin schon ganz hüpfig!"];
+  const stT=["d","m"].map(stTest).filter(T=>T&&stDaysLeft(T)<=3).sort((a,b)=>a.datum<b.datum?-1:1)[0];
+  if(stT&&!(vtActive()&&vtDaysLeft()<=stDaysLeft(stT))){const w=stWhen(stT);return [`${greet}${nm}! ${w==="morgen"?"Morgen":w==="heute"?"Heute":w.replace(/^am /,"Am ")} ist dein ${ST_NAME[stT.f]}. Üben wir zusammen?`,`Heute gibt's ${nextItem()} für deinen Platz. Bis zum Test kommen in jedem ${stT.f==="d"?"Deutsch":"Mathe"}-Satz vor allem deine Testaufgaben dran.`];}
   if(vtActive())return [`${greet}${nm}! ${vtWhen()==="morgen"?"Morgen":vtWhen().replace(/^am /,"Am ")} ist dein Vokabeltest. Üben wir zusammen?`,`Heute gibt's ${nextItem()} für deinen Platz. Im Englisch-Satz kommen bis zum Test vor allem deine Testwörter dran.`];
   return [`${greet}${nm}! ${L[new Date().getDate()%L.length]}`,`Heute gibt's ${nextItem()} für deinen Platz. Kurzes Training oder großes Grand-Slam-Match?`];
 }
@@ -1356,6 +1414,7 @@ function vTB(){
 /* ---------- Ansichten ---------- */
 function render(){
   const app=$("#app");
+  if(UI.stoffNeu&&UI.view==="home"){UI.stoffNeu=false;location.reload();return;}
   if(!S.setupDone){app.innerHTML=vSetup();$("#tabs").innerHTML="";after();return;}
   const v=UI.view;
   app.innerHTML=v==="tb"&&UI.tb?vTB():v==="task"?vTask():v==="done"?vDone():v==="woerter"?vWords():v==="eltern"?vParents():vHome();
@@ -1419,6 +1478,8 @@ function vHome(){
    </div>
    ${tbCardHTML()}
    ${vtCardHTML()}
+   ${stCardHTML("d")}
+   ${stCardHTML("m")}
    <p class="small muted" style="text-align:center;margin-top:-4px">${done?"Heute schon gespielt. Jedes weitere Match bringt trotzdem Bälle.":"Beide Matches bringen heute ein neues Teil für deinen Platz."}</p>
    ${cupsHTML()}
    ${quizHTML()}
@@ -1449,7 +1510,7 @@ function introLines(r,i){
 }
 function scoreHTML(t){
   const r=UI.run,st=r.sets[t.set],s=SUBJ[st.s],sc=r.score[t.set];
-  const lbl=r.type==="slam"?`SATZ ${t.set+1}/5 · ${r.tour.short.toUpperCase()}`:r.type==="mission"?`SATZ ${t.set+1}/3`:r.type==="vt"?"VOKABELTEST":r.type==="lobbi"?"WO IST LOBBI?":"TRAINING";
+  const lbl=r.type==="slam"?`SATZ ${t.set+1}/5 · ${r.tour.short.toUpperCase()}`:r.type==="mission"?`SATZ ${t.set+1}/3`:r.type==="vt"?"VOKABELTEST":r.type==="dt"?"DEUTSCHTEST":r.type==="mt"?"MATHETEST":r.type==="lobbi"?"WO IST LOBBI?":"TRAINING";
   return `<div class="score" aria-label="Spielstand"><div class="set"><span class="lbl2">${esc(lbl)}</span><span class="val" style="font-size:1rem">${s.n}</span></div>
    <div><span class="lbl2">PUNKTE</span><span class="val pt">${PT[sc.p]}</span></div><div id="games"><span class="lbl2">SPIELE</span><span class="val">${sc.g}</span></div>
    ${r.rally>=3?`<div><span class="lbl2">SERIE</span><span class="val">${r.rally}</span></div>`:""}</div>`;
@@ -1487,6 +1548,7 @@ function taskPrompt(t){
   if(t.subj==="s")return "Wo bin ich? Schreib es auf Englisch!";
   if(t.subj==="d"){const d=t.item;if(d.kind==="q")return {zeitform:"Welche Zeitform ist das? Die verwechsle ich immer.",steigerung:"Wie geht das weiter? Hilf mir!",satzglied:"Satzglieder! Weißt du die Antwort?",satzzeichen:"Welches Zeichen gehört ans Ende?",rede:"Wo kommen bei der wörtlichen Rede die Zeichen hin?",pronomen:"Welches Wort passt in die Lücke?"}[d.cat]||"Weißt du die Antwort?";
     return {gap:"Welche Buchstaben fehlen da?",gross:"Welches Wort muss man großschreiben?",wortart:"Welche Wortart ist das?",fehler:"Ein Wort ist falsch geschrieben. Findest du es?"}[d.kind];}
+  if(t.skill==="buch")return t.kind==="mc"?"Das ist aus deinem Mathebuch. Was stimmt?":"Das ist aus deinem Mathebuch. Rechnest du mit?";
   return {plus:"Rechnest du das für mich im Kopf?",minus:"Rechnest du das für mich im Kopf?",mal:"Einmaleins! Weißt du es?",geteilt:"Wie oft passt das rein? Ich komm nicht drauf.",begriffe:"Wie heißt die markierte Zahl? Ich hab's vergessen.",ueberschlag:"Erst runden, dann rechnen. Hilfst du mir?",luecke:"Welche Zahl fehlt da? Ich seh nur ein Fragezeichen.",mauer:"Welche Zahl kommt oben auf die Mauer?",probe:"Stimmt die Rechnung? Mach mal die Probe!",schriftlich:"Schriftlich rechnen kannst du besser als ich!",text:"Lies genau! Was kommt raus?",worte:"Was soll ich da rechnen? Lies ganz genau!",geschickt:"Geht das auch schlau? Rechne geschickt!",klammer:"Was rechnet man hier zuerst?",groessen:"Rechnest du das für mich um?",zeit:"Wie lange dauert das? Ich hab keine Uhr.",schriftmal:"Schriftlich malnehmen kannst du besser als ich!",gtext:"Lies genau! Was kommt raus?",zerlegen:"Zerlegen macht es leichter. Wie geht das?",maltab:"Was fehlt in der Tabelle?",malmauer:"Eine Mauer mit Mal! Welche Zahl fehlt?",vorteil:"Welche Zahlen passen gut zusammen?",ausmult:"Erst ausmultiplizieren, dann ist es leicht!",ausklammern:"Welche Zahl kann ich ausklammern?",vorrang:"Punkt vor Strich, oder? Hilf mir!",faktor:"Was passiert mit dem Produkt?",sach5:"Lies genau! Was kommt raus?"}[t.skill];
 }
 function optsHTML(o,a,A,grid){const cols=typeof grid==="number"?grid:0;const words=o.some(x=>String(x).length>4);
@@ -1542,7 +1604,7 @@ function vDone(){
   const r=UI.run,res=r.res.filter(Boolean),ok=res.filter(x=>x!=="no").length;const ni=UI.done.newItem;
   const isS=r.type==="slam",isM=r.type==="mission"||isS,T=r.tour;const games=r.score.reduce((a,s)=>a+s.g,0);
   const piece=ni>=0?(ni===COURT.length?`Dein Clubplatz ist fertig, jetzt kommt der Center Court! Neu: ${pieceName(ni)}.`:`Neu auf deinem Platz: ${pieceName(ni)}!`):"";
-  const l1=r.type==="vt"?"Gut geübt für den Vokabeltest!":r.type==="lobbi"?"Du hast Lobbi überall gefunden!":isS&&r.title?`Pokal gewonnen! Du hast ${T.bei} gewonnen!`:ni>=0?`Juhu! ${piece}`:isM?"Match nochmal gewonnen! Du bist echt fleißig!":"Training geschafft! Weiter so!";
+  const l1=r.type==="vt"?"Gut geübt für den Vokabeltest!":r.type==="dt"||r.type==="mt"?`Gut geübt für deinen ${ST_NAME[r.type[0]]}!`:r.type==="lobbi"?"Du hast Lobbi überall gefunden!":isS&&r.title?`Pokal gewonnen! Du hast ${T.bei} gewonnen!`:ni>=0?`Juhu! ${piece}`:isM?"Match nochmal gewonnen! Du bist echt fleißig!":"Training geschafft! Weiter so!";
   const l2=r.type==="vt"&&VT?`${ok} von ${res.length} richtig. Von deinen ${VT.ws.length} Testwörtern sitzen jetzt ${vtSafe().length}${vtSafe().length>(r.vt0||0)?` – ${vtSafe().length-(r.vt0||0)} mehr als vor dieser Runde`:""}.`:isM?`${isS?"Grand-Slam-Sieg":"Match gewonnen"}! ${games} ${games===1?"Spiel":"Spiele"}, ${ok} von ${res.length} Bällen richtig zurückgespielt.${isS&&r.title&&piece?" "+piece:""}`:`${ok} von ${res.length} richtig. Gutes Training!`;
   const rows=r.sets.map((st,i)=>{const sc=r.score[i],s=SUBJ[st.s];return `<tr><td>${s.em} ${s.n}</td><td class="g">${sc.g}</td><td>${sc.ok}/${sc.n}</td></tr>`;}).join("");
   return `${sceneHTML(ni,isS?T:null)}
