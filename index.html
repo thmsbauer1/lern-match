@@ -844,6 +844,9 @@ function stPick(f,n){const T=stTest(f);if(!T||n<=0)return [];const S0=x=>stState
   const pick=weak.concat(fresh,learn,firm).slice(0,n);
   return pick.map(x=>f==="d"?{subj:"d",kind:"mc",item:x,o:x.o,a:x.a}:f==="g"?{subj:"g",kind:"mc",item:x,o:x.o,a:x.a}:bTask(x));}
 function stTasks(f,n){return storyOrder(shuffle(stPick(f,n)));}
+function deAgain(t){const d=t.item;let item=d;
+  if(d.kind==="q"||d.kind==="gap"){const idx=shuffle(d.o.map((_,i)=>i));item=Object.assign({},d,{o:idx.map(i=>d.o[i]),a:idx.indexOf(d.a)});}
+  return Object.assign({},t,{item,o:item.o,a:item.a,again:true});}
 function stCardHTML(f){const T=stTest(f);if(!T)return "";const N=T.list.length,ok=T.list.filter(x=>stSafe(f,x)).length,nw=T.list.filter(x=>!stState(f,x.id)).length;
   return `<section class="panel stack vt" aria-label="${ST_NAME[f]}"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>${ST_NAME[f]} ${stWhen(T)}</h2><span class="small muted">${new Date(T.datum+"T12:00:00").toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"numeric"})}</span></div>
    <p class="small muted" style="margin:-6px 0 0">${esc(T.titel)}</p>
@@ -1200,7 +1203,10 @@ function answer(val,ev){
     if(!t.again){const pw=scWord(t.sc.prep),ow=scWord(SC_OBJ[t.sc.obj].en[0]);if(pw)enUpdate(pw,c.prepRes);if(ow)enUpdate(ow,c.objRes);}
     if(res==="no"&&!UI.run.requeued[t.sc.id]){UI.run.requeued[t.sc.id]=1;UI.run.tasks.push(Object.assign(sceneTask(t.sc),{again:true,set:t.set}));}}
   else if(t.subj==="g"){const ok=val===t.a;res=ok?"ok":"no";const s=S.eg[t.item.id]||{ok:0,n:0};s.n++;if(ok)s.ok++;s.last=ok;S.eg[t.item.id]=s;}
-  else{const ok=val===t.a;res=ok?"ok":"no";const s=S.de[t.item.id]||{ok:0,n:0};s.n++;if(ok)s.ok++;s.last=ok;S.de[t.item.id]=s;}
+  else{const ok=val===t.a;res=ok?"ok":"no";if(!t.again){const s=S.de[t.item.id]||{ok:0,n:0};s.n++;if(ok)s.ok++;s.last=ok;S.de[t.item.id]=s;}
+    /* Deutschtest: Falsche Aufgaben kommen am Ende der Runde noch einmal (Antworten neu gemischt, wo die Reihenfolge egal ist).
+       Die Wiederholung zählt nicht in den Lernstand – die Aufgabe bleibt „zuletzt falsch“ und kommt in der nächsten Runde zuerst. */
+    if(res==="no"&&UI.run.type==="dt"&&!t.again&&!UI.run.requeued[t.item.id]){UI.run.requeued[t.item.id]=1;UI.run.tasks.push(deAgain(t));}}
   const r=UI.run,sc=r.score[t.set];sc.n++;UI.gameWon=false;UI.rallyBonus=0;
   /* Tennis-Zählweise: richtige Antwort = Punkt, vier Punkte = Spiel. Ein Fehler kostet nichts. */
   if(res!=="no"){sc.ok++;sc.p++;if(sc.p>=4){sc.p=0;sc.g++;UI.gameWon=true;}r.rally++;if(r.rally%5===0)UI.rallyBonus=5;}else r.rally=0;
@@ -1594,7 +1600,7 @@ function taskBody(t,A){
   else if(d.kind==="wortart")q=`<p class="q big">${esc(d.w)}</p>`;
   else if(d.kind==="q")q=storyHTML(d.story,"de")+`<p class="q" style="font-size:1.3rem">${esc(d.q)}</p>`;
   else q=`<p class="small muted">Tipp das falsch geschriebene Wort an.</p>`;
-  return q+optsHTML(d.o,d.a,A,d.kind==="gap"||d.cat==="satzzeichen"?3:false);
+  return (t.again?`<p class="small muted">🔁 Zweiter Aufschlag – die war vorhin noch nicht richtig.</p>`:"")+q+optsHTML(d.o,d.a,A,d.kind==="gap"||d.cat==="satzzeichen"?3:false);
 }
 /* Lesetext über der Frage (Geschichten aus dem Lernweg) */
 function storyHTML(st,lang){if(!st||!st.text)return "";
